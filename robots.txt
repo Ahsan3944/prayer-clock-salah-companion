@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://prayer-clock-salah-companion.ai.studio/sitemap.xml
