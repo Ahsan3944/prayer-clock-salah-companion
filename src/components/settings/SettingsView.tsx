@@ -1,23 +1,44 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { captureWindowScroll, restoreScrollSnapshot } from '../../services/navigation/scroll-restoration';
 import {
+  Accessibility,
   Bell,
+  BookOpen,
   Check,
   Compass,
   Database,
   Globe,
-  Info,
   MapPin,
   RefreshCw,
+  RotateCcw,
   Shield,
-  Trash2,
+  Sun,
+  Moon,
+  Monitor,
   Volume2,
-  Smartphone,
+  ChevronRight,
+  Flag,
+  HelpCircle,
+  Info,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CALCULATION_METHODS } from '../../services/astronomical-engine';
 import { PRESET_CITIES, presetCityToLocationProfile } from '../../services/preset-cities';
-import { AsrSchool, SupportedLanguage, TimeFormat } from '../../types';
-import { QiblaCompassModal } from '../qibla/QiblaCompassModal';
+import {
+  AccessibilityPreferences,
+  AsrSchool,
+  PrayerMinuteAdjustments,
+  SupportedLanguage,
+  TimeFormat,
+} from '../../types';
+import {
+  DEFAULT_QURAN_TRANSLATIONS,
+} from '../../services/providers/quranenc-adapter';
+import {
+  getNotificationPermissionState,
+  requestNotificationPermission,
+  sendTestNotification,
+} from '../../services/prayer/reminder-service';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -27,17 +48,36 @@ export const SettingsView: React.FC = () => {
     setActiveLocation,
     prayerSettings,
     updatePrayerSettings,
+    resetPrayerSettings,
+    contentPrefs,
+    updateContentPrefs,
+    resetContentPrefs,
+    accessibilityPrefs,
+    updateAccessibilityPrefs,
+    resetAccessibilityPrefs,
+    reminderSettings,
+    updateReminderSettings,
     refreshSchedule,
-    handleClearCache,
-    handlePurgeAllData,
+    setQiblaOpen,
+    openReportModal,
+    navigate,
+    notify,
     t,
+    ex,
   } = useApp();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [isQiblaOpen, setIsQiblaOpen] = useState(false);
+  const [notifPermission, setNotifPermission] = useState(() => getNotificationPermissionState());
+
+  useEffect(() => {
+    const cancel = restoreScrollSnapshot('settings', { maxAttempts: 8 });
+    return () => {
+      cancel();
+      captureWindowScroll('settings');
+    };
+  }, []);
 
   const languages: Array<{ code: SupportedLanguage; label: string; native: string }> = [
     { code: 'en', label: 'English', native: 'English' },
@@ -47,15 +87,10 @@ export const SettingsView: React.FC = () => {
     { code: 'ar', label: 'Arabic', native: 'العربية' },
   ];
 
-  const handleLanguageChange = (code: SupportedLanguage) => {
-    setLanguage(code);
-  };
-
   const handleCitySelect = (cityId: string) => {
     const city = PRESET_CITIES.find((c) => c.id === cityId);
     if (city) {
       const loc = presetCityToLocationProfile(city);
-      // Auto-set recommended calculation method for that city
       updatePrayerSettings({
         methodId: city.recommendedMethodId,
         methodName: CALCULATION_METHODS[city.recommendedMethodId]?.name || 'Standard',
@@ -66,7 +101,7 @@ export const SettingsView: React.FC = () => {
 
   const handleAutoGPS = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsError('Geolocation is not supported by your browser.');
+      setGpsError(ex.errPermissionDeniedMsg);
       return;
     }
 
@@ -78,35 +113,37 @@ export const SettingsView: React.FC = () => {
         const { latitude, longitude } = position.coords;
         let timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-        try {
-          const res = await fetch(`https://api.aladhan.com/v1/timings?latitude=${latitude}&longitude=${longitude}&method=1`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.data?.meta?.timezone) {
-              timezone = data.data.meta.timezone;
+        if (prayerSettings.onlineCalculationEnabled !== false) {
+          try {
+            const res = await fetch(
+              `https://api.aladhan.com/v1/timings?latitude=${latitude}&longitude=${longitude}&method=1`
+            );
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.data?.meta?.timezone) {
+                timezone = data.data.meta.timezone;
+              }
             }
+          } catch {
+            // fallback to device timezone
           }
-        } catch (e) {
-          console.info('AlAdhan GPS timezone fallback to device timezone', e);
         }
 
-        const newLoc = {
-          id: `gps_${latitude.toFixed(4)}_${longitude.toFixed(4)}`,
-          name: 'Current GPS Location',
-          country: 'Detected',
+        setActiveLocation({
+          id: `gps_${latitude.toFixed(3)}_${longitude.toFixed(3)}`,
+          name: 'GPS',
+          country: '',
           latitude,
           longitude,
           timezone,
           isAutomatic: true,
           lastUpdated: Date.now(),
-        };
-
-        setActiveLocation(newLoc);
+        });
         setGpsLoading(false);
       },
-      (err) => {
+      () => {
         setGpsLoading(false);
-        setGpsError(err.message || 'Unable to retrieve location permission.');
+        setGpsError(ex.errPermissionDeniedMsg);
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
@@ -116,71 +153,132 @@ export const SettingsView: React.FC = () => {
     setIsRefreshing(true);
     await refreshSchedule();
     setIsRefreshing(false);
+    notify(ex.saved, 'success');
   };
 
   const handleTestAudioAdhan = () => {
-    // Play a gentle local synthesized melodic chime using Web Audio API
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const audioCtx = new AudioCtx();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
-      osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.5); // A5
-
-      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
-
+      osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.45);
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-
       osc.start();
-      osc.stop(audioCtx.currentTime + 1.2);
-    } catch (e) {
-      console.warn('Web Audio not available', e);
+      osc.stop(audioCtx.currentTime + 1.0);
+    } catch {
+      notify(ex.audioFailedRetry, 'warning');
     }
   };
 
+  const handleToggleReminders = async () => {
+    const nextEnabled = !reminderSettings.enabled;
+    if (nextEnabled) {
+      const perm = await requestNotificationPermission();
+      setNotifPermission(perm);
+      if (perm === 'denied') {
+        notify(ex.notificationDenied, 'warning');
+      } else if (perm === 'granted') {
+        notify(ex.notificationGranted, 'success');
+      }
+    }
+    updateReminderSettings({ enabled: nextEnabled });
+  };
+
+  const handleTestNotification = () => {
+    const ok = sendTestNotification(ex.prayerReminders, `${activeLocation.name} — ${ex.notificationGranted}`);
+    if (ok) {
+      notify(ex.notificationGranted, 'success');
+    } else {
+      notify(ex.notificationDenied, 'warning');
+    }
+  };
+
+  const updateAdjustment = (key: keyof PrayerMinuteAdjustments, value: number) => {
+    const current = prayerSettings.adjustments || {
+      Fajr: 0,
+      Sunrise: 0,
+      Dhuhr: 0,
+      Asr: 0,
+      Maghrib: 0,
+      Isha: 0,
+    };
+    updatePrayerSettings({
+      adjustments: {
+        ...current,
+        [key]: Math.max(-30, Math.min(30, value)),
+      },
+    });
+  };
+
+  const adjustmentKeys: Array<{ key: keyof PrayerMinuteAdjustments; label: string }> = [
+    { key: 'Fajr', label: t.fajr },
+    { key: 'Sunrise', label: t.sunrise },
+    { key: 'Dhuhr', label: t.dhuhr },
+    { key: 'Asr', label: t.asr },
+    { key: 'Maghrib', label: t.maghrib },
+    { key: 'Isha', label: t.isha },
+  ];
+
+  const ToggleBtn: React.FC<{ checked: boolean; onClick: () => void; label: string }> = ({
+    checked,
+    onClick,
+    label,
+  }) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onClick}
+      className={`w-12 h-7 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+        checked ? 'bg-emerald-700' : 'bg-slate-300 dark:bg-slate-700'
+      }`}
+    >
+      <span
+        className={`absolute top-1 start-1 w-5 h-5 rounded-full bg-white transition-transform ${
+          checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  );
+
   return (
-    <div className="w-full flex flex-col gap-6 pb-24">
-      {/* 1. Language & Appearance */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-4">
+    <div className="w-full flex flex-col gap-5 pb-24">
+      {/* 1. Language & Time Format */}
+      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {t.languageAndAppearance}
-          </h3>
+          <Globe className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t.selectLanguage}</h3>
         </div>
 
-        {/* 5 Languages Selector */}
-        <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">
-            {t.selectLanguage}
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {languages.map((l) => (
-              <button
-                key={l.code}
-                onClick={() => handleLanguageChange(l.code)}
-                className={`p-3 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
-                  language === l.code
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200 font-bold ring-1 ring-emerald-500/20'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-left">
-                  <div className="text-xs">{l.label}</div>
-                  <div className="text-sm font-bold opacity-80">{l.native}</div>
-                </div>
-                {language === l.code && <Check className="w-4 h-4 text-emerald-600" />}
-              </button>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {languages.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => setLanguage(l.code)}
+              className={`min-h-[54px] p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer ${
+                language === l.code
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200 font-bold'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+              }`}
+            >
+              <div className="text-start">
+                <div className="text-[11px]">{l.label}</div>
+                <div className="text-sm font-bold">{l.native}</div>
+              </div>
+              {language === l.code && <Check className="w-4 h-4 text-emerald-700 shrink-0" />}
+            </button>
+          ))}
         </div>
 
-        {/* Time Format & Clock Seconds */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
               {t.timeFormat}
@@ -189,93 +287,218 @@ export const SettingsView: React.FC = () => {
               {(['12h', '24h'] as TimeFormat[]).map((fmt) => (
                 <button
                   key={fmt}
+                  type="button"
                   onClick={() => updatePrayerSettings({ timeFormat: fmt })}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 min-h-[38px] text-xs font-semibold rounded-lg cursor-pointer ${
                     prayerSettings.timeFormat === fmt
                       ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-slate-500'
                   }`}
                 >
-                  {fmt === '12h' ? '12-Hour (AM/PM)' : '24-Hour'}
+                  {fmt === '12h' ? '12h' : '24h'}
                 </button>
               ))}
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
               {t.showSeconds}
-            </label>
-            <button
+            </span>
+            <ToggleBtn
+              checked={prayerSettings.showSeconds}
               onClick={() => updatePrayerSettings({ showSeconds: !prayerSettings.showSeconds })}
-              className={`w-full py-2 px-3 text-xs font-medium rounded-xl border flex items-center justify-between cursor-pointer ${
-                prayerSettings.showSeconds
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <span>Clock Seconds Counter</span>
-              <span className="font-bold">{prayerSettings.showSeconds ? 'Enabled' : 'Disabled'}</span>
-            </button>
+              label={t.showSeconds}
+            />
           </div>
         </div>
       </section>
 
-      {/* 2. Location & Calculation Settings */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {t.locationAndCalculation}
-          </h3>
+      {/* 2. Appearance & Accessibility */}
+      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <Accessibility className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {ex.themeLabel} & {ex.accessibilityTitle}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={resetAccessibilityPrefs}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>{ex.resetGroupDefaults}</span>
+          </button>
         </div>
 
-        {/* Current Location Display & GPS Trigger */}
+        {/* Theme */}
+        <div>
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+            {ex.themeLabel}
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'light' as const, label: ex.themeLight, icon: <Sun className="w-4 h-4" /> },
+              { id: 'dark' as const, label: ex.themeDark, icon: <Moon className="w-4 h-4" /> },
+              { id: 'system' as const, label: ex.themeSystem, icon: <Monitor className="w-4 h-4" /> },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => updateAccessibilityPrefs({ theme: item.id })}
+                className={`min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  accessibilityPrefs.theme === item.id
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* App Text Size */}
+        <div>
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+            {ex.textSizeLabel}
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'normal', label: ex.textNormal },
+                { id: 'large', label: ex.textLarge },
+                { id: 'xlarge', label: ex.textXLarge },
+              ] as Array<{ id: AccessibilityPreferences['textScale']; label: string }>
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => updateAccessibilityPrefs({ textScale: s.id })}
+                className={`min-h-[42px] rounded-xl border text-xs font-semibold cursor-pointer ${
+                  accessibilityPrefs.textScale === s.id
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          {[
+            {
+              key: 'easyMode' as const,
+              title: ex.easyMode,
+              desc: ex.easyModeDesc,
+              value: accessibilityPrefs.easyMode,
+            },
+            {
+              key: 'highContrast' as const,
+              title: ex.highContrast,
+              value: accessibilityPrefs.highContrast,
+            },
+            {
+              key: 'reducedMotion' as const,
+              title: ex.reducedMotion,
+              value: accessibilityPrefs.reducedMotion,
+            },
+            {
+              key: 'localizedNumerals' as const,
+              title: ex.localizedNumerals,
+              value: accessibilityPrefs.localizedNumerals,
+            },
+          ].map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  {item.title}
+                </div>
+                {item.desc && <div className="text-[11px] text-slate-500 mt-0.5">{item.desc}</div>}
+              </div>
+              <ToggleBtn
+                checked={item.value}
+                onClick={() => updateAccessibilityPrefs({ [item.key]: !item.value })}
+                label={item.title}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Location & Prayer Calculations */}
+      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {t.locationAndCalculation}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={resetPrayerSettings}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>{ex.resetGroupDefaults}</span>
+          </button>
+        </div>
+
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-          <div>
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">{t.activeLocation}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] text-slate-500 uppercase font-semibold">{t.activeLocation}</div>
             <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-              {activeLocation.name}, {activeLocation.country}
+              {activeLocation.name}{activeLocation.country ? `, ${activeLocation.country}` : ''}
             </div>
             <div className="text-[11px] text-slate-500 font-mono">
-              {activeLocation.latitude.toFixed(4)}° N, {activeLocation.longitude.toFixed(4)}° E ({activeLocation.timezone})
+              {activeLocation.latitude.toFixed(3)}°, {activeLocation.longitude.toFixed(3)}° · {activeLocation.timezone}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setIsQiblaOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+              type="button"
+              onClick={() => setQiblaOpen(true)}
+              className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold cursor-pointer"
             >
               <Compass className="w-3.5 h-3.5" />
-              <span>Qibla</span>
+              <span>{ex.qiblaCompass}</span>
             </button>
             <button
+              type="button"
               onClick={handleAutoGPS}
               disabled={gpsLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
-              <Compass className="w-3.5 h-3.5" />
-              <span>{gpsLoading ? 'Detecting...' : t.autoGps}</span>
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{gpsLoading ? ex.loading : t.autoGps}</span>
             </button>
           </div>
         </div>
 
         {gpsError && (
-          <div className="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg border border-rose-200 dark:border-rose-900">
+          <div className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg border border-rose-200 dark:border-rose-900">
             {gpsError}
           </div>
         )}
 
-        {/* Global Cities Preset Selector */}
         <div>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
-            {t.manualCity} (120+ Global Cities)
+            {t.manualCity}
           </label>
           <select
             value={activeLocation.id}
             onChange={(e) => handleCitySelect(e.target.value)}
-            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs md:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+            className="w-full min-h-[44px] p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs md:text-sm text-slate-900 dark:text-white"
           >
             {PRESET_CITIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -285,7 +508,6 @@ export const SettingsView: React.FC = () => {
           </select>
         </div>
 
-        {/* Calculation Method */}
         <div>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
             {t.calculationMethod}
@@ -299,7 +521,7 @@ export const SettingsView: React.FC = () => {
                 methodName: CALCULATION_METHODS[id]?.name || 'Custom',
               });
             }}
-            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs md:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+            className="w-full min-h-[44px] p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs md:text-sm text-slate-900 dark:text-white"
           >
             {Object.values(CALCULATION_METHODS).map((m) => (
               <option key={m.id} value={m.id}>
@@ -309,203 +531,234 @@ export const SettingsView: React.FC = () => {
           </select>
         </div>
 
-        {/* Asr Madhhab Shadow Rule */}
-        <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
-            {t.asrJurisprudence}
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {[
-              { id: 'standard' as AsrSchool, label: t.standardAsr },
-              { id: 'hanafi' as AsrSchool, label: t.hanafiAsr },
-            ].map((s) => (
-              <button
-                key={s.id}
-                onClick={() => updatePrayerSettings({ asrSchool: s.id })}
-                className={`p-2.5 rounded-xl border text-left text-xs transition-colors cursor-pointer ${
-                  prayerSettings.asrSchool === s.id
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 font-bold text-emerald-900 dark:text-emerald-200'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Notifications & Audio Adhan */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <Bell className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {t.notificationsTitle}
-          </h3>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          {/* Audio Chime */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {t.audioAdhan}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                Play soft harmonic audio chime when prayer time arrives
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleTestAudioAdhan}
-                className="px-2.5 py-1 text-xs font-medium bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded-lg transition-colors cursor-pointer"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => updatePrayerSettings({ audioAdhanEnabled: !prayerSettings.audioAdhanEnabled })}
-                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                  prayerSettings.audioAdhanEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                    prayerSettings.audioAdhanEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-
-          {/* Haptic Vibration */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {t.vibrationFeedback}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                Tactile feedback when counting on Tasbih counter
-              </div>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {[
+            { id: 'standard' as AsrSchool, label: t.standardAsr },
+            { id: 'hanafi' as AsrSchool, label: t.hanafiAsr },
+          ].map((s) => (
             <button
-              onClick={() => updatePrayerSettings({ vibrationEnabled: !prayerSettings.vibrationEnabled })}
-              className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                prayerSettings.vibrationEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+              key={s.id}
+              type="button"
+              onClick={() => updatePrayerSettings({ asrSchool: s.id })}
+              className={`min-h-[44px] p-2.5 rounded-xl border text-start text-xs cursor-pointer ${
+                prayerSettings.asrSchool === s.id
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 font-bold text-emerald-900 dark:text-emerald-200'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
               }`}
             >
-              <span
-                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                  prayerSettings.vibrationEnabled ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Manual minute adjustments */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+          {adjustmentKeys.map(({ key, label }) => {
+            const val = prayerSettings.adjustments?.[key] ?? 0;
+            return (
+              <div key={key} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+                <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  {label}
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateAdjustment(key, val - 1)}
+                    className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <span className="font-mono text-xs font-bold">{val > 0 ? `+${val}` : val}m</span>
+                  <button
+                    type="button"
+                    onClick={() => updateAdjustment(key, val + 1)}
+                    className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Online API privacy toggle */}
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {ex.onlinePrayerCalc}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+              {ex.onlinePrayerCalcDesc}
+            </div>
+          </div>
+          <ToggleBtn
+            checked={prayerSettings.onlineCalculationEnabled !== false}
+            onClick={() =>
+              updatePrayerSettings({
+                onlineCalculationEnabled: prayerSettings.onlineCalculationEnabled === false,
+              })
+            }
+            label={ex.onlinePrayerCalc}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleForceRefresh}
+          disabled={isRefreshing}
+          className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <span>{t.refreshNow}</span>
+        </button>
+      </section>
+
+      {/* 4. Quran & Translation Preferences */}
+      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{ex.quranTitle}</h3>
+          </div>
+          <button
+            type="button"
+            onClick={resetContentPrefs}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>{ex.resetGroupDefaults}</span>
+          </button>
+        </div>
+
+        <div>
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
+            {ex.primaryTranslation}
+          </label>
+          <select
+            value={contentPrefs.quranTranslationKey}
+            onChange={(e) => updateContentPrefs({ quranTranslationKey: e.target.value })}
+            className="w-full min-h-[44px] p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs sm:text-sm"
+          >
+            {DEFAULT_QURAN_TRANSLATIONS.map((ed) => (
+              <option key={ed.key} value={ed.key}>
+                {ed.title} — v{ed.version}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      {/* 5. Prayer Reminders & Feedback */}
+      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Bell className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{ex.prayerReminders}</h3>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+          <div>
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {ex.prayerReminders}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">{ex.browserLimitNotice}</div>
+            {notifPermission === 'denied' && (
+              <div className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">
+                {ex.notificationDenied}
+              </div>
+            )}
+          </div>
+          <ToggleBtn
+            checked={reminderSettings.enabled}
+            onClick={handleToggleReminders}
+            label={ex.prayerReminders}
+          />
+        </div>
+
+        {reminderSettings.enabled && (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {[0, 5, 10, 15, 30].map((min) => (
+                <button
+                  key={min}
+                  type="button"
+                  onClick={() => updateReminderSettings({ offsetMinutes: min })}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                    reminderSettings.offsetMinutes === min
+                      ? 'bg-emerald-800 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {min === 0 ? ex.atPrayerTime : `${min} ${ex.minutesBefore}`}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleTestNotification}
+              className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              {ex.testReminderBtn}
             </button>
           </div>
+        )}
+
+        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            {t.audioAdhan}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTestAudioAdhan}
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-700 cursor-pointer"
+              aria-label={ex.listen}
+            >
+              <Volume2 className="w-4 h-4" />
+            </button>
+            <ToggleBtn
+              checked={prayerSettings.audioAdhanEnabled}
+              onClick={() => updatePrayerSettings({ audioAdhanEnabled: !prayerSettings.audioAdhanEnabled })}
+              label={t.audioAdhan}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            {t.vibrationFeedback}
+          </span>
+          <ToggleBtn
+            checked={prayerSettings.vibrationEnabled}
+            onClick={() => updatePrayerSettings({ vibrationEnabled: !prayerSettings.vibrationEnabled })}
+            label={t.vibrationFeedback}
+          />
         </div>
       </section>
 
-      {/* 4. Cache & Offline Storage */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {t.cacheAndStorage}
-          </h3>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-          <div>
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              IndexedDB Timetable Cache
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              30-day schedules cached for instantaneous offline display with 24-hour refresh throttling.
-            </div>
-          </div>
-
+      {/* 6. Shortcuts: Storage, Support, Legal */}
+      <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+        {[
+          { icon: <Database className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: ex.downloadsTitle, onClick: () => navigate('downloads') },
+          { icon: <Info className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: t.aboutTitle, onClick: () => navigate('about') },
+          { icon: <HelpCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: ex.faqTitle, onClick: () => navigate('faq') },
+          { icon: <Flag className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: ex.reportIssue, onClick: () => openReportModal({ category: 'other' }) },
+          { icon: <Shield className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: ex.privacyPolicyTitle, onClick: () => navigate('privacy') },
+        ].map((item) => (
           <button
-            onClick={handleForceRefresh}
-            disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>{t.refreshNow}</span>
+            <span className="flex items-center gap-3">
+              {item.icon}
+              <span>{item.label}</span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 rtl:rotate-180" />
           </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
-            onClick={handleClearCache}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-          >
-            {t.clearCacheBtn}
-          </button>
-          <button
-            onClick={() => setShowPurgeConfirm(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{t.purgeAllDataBtn}</span>
-          </button>
-        </div>
+        ))}
       </section>
-
-      {/* 5. Privacy, About & Legal */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col gap-3 text-xs text-slate-600 dark:text-slate-400">
-        <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
-          <Shield className="w-4 h-4 text-emerald-600" />
-          <span>{t.privacyTitle}</span>
-        </div>
-        <p className="leading-relaxed">
-          {t.privacyNotice}
-        </p>
-
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm mb-1">
-            <Info className="w-4 h-4 text-emerald-600" />
-            <span>{t.aboutTitle}</span>
-          </div>
-          <p className="leading-relaxed">
-            {t.aboutText}
-          </p>
-          <div className="mt-2 text-[11px] text-slate-400">
-            Version 1.0.0 · Local-First Web/PWA
-          </div>
-        </div>
-      </section>
-
-      {/* Purge Confirmation Modal */}
-      {showPurgeConfirm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl">
-            <h4 className="text-base font-bold text-rose-600 dark:text-rose-400">
-              {t.purgeConfirmTitle}
-            </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-              {t.purgeConfirmMessage}
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setShowPurgeConfirm(false)}
-                className="flex-1 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
-              >
-                {t.cancel}
-              </button>
-              <button
-                onClick={handlePurgeAllData}
-                className="flex-1 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer"
-              >
-                Purge All
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Qibla Compass Modal */}
-      <QiblaCompassModal
-        isOpen={isQiblaOpen}
-        onClose={() => setIsQiblaOpen(false)}
-      />
     </div>
   );
 };

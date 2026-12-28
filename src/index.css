@@ -1,24 +1,109 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-scale: 1;
+    --tap-min: 44px;
+    --player-offset: 0px;
+    --surface-canvas: #f8fafc;
+    --surface-card: #ffffff;
+    --accent-primary: #065f46;
+  }
+
+  .dark {
+    --surface-canvas: #020617;
+    --surface-card: #0f172a;
+    --accent-primary: #34d399;
+  }
+
+  html {
+    font-size: calc(16px * var(--font-scale));
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    overflow-x: hidden;
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.easy-mode button,
+html.easy-mode a[role="button"] {
+  min-height: 48px;
+}
+
+html.high-contrast body {
+  filter: contrast(1.08);
+}
 
 @layer utilities {
   .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 1rem);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .min-tap {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 
 .font-amiri {
-  font-family: 'Amiri', serif;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
 }
 
-/* Ensure smooth RTL reading order */
+.font-quran {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  line-height: 2.25;
+  letter-spacing: 0;
+}
+
+/* Ensure smooth logical RTL reading order */
 [dir="rtl"] {
   text-align: right;
 }
 
-[dir="rtl"] input {
+[dir="rtl"] input,
+[dir="rtl"] select,
+[dir="rtl"] textarea {
   text-align: right;
 }
 
-[dir="rtl"] select {
-  text-align: right;
+@media print {
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding-bottom: 0 !important;
+  }
 }

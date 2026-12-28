@@ -1,8 +1,11 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { localizeDigits } from '../../services/prayer-service';
+import { getHijriDisclaimer } from '../../services/hijri-calendar';
 
 export const DigitalClock: React.FC = () => {
-  const { currentTime, prayerSettings, todayPrayerTimes } = useApp();
+  const { currentTime, prayerSettings, todayPrayerTimes, language, accessibilityPrefs } = useApp();
+  const useLocalDigits = accessibilityPrefs.localizedNumerals;
 
   let hours = currentTime.getHours();
   const minutes = currentTime.getMinutes();
@@ -15,47 +18,68 @@ export const DigitalClock: React.FC = () => {
     hours = hours ? hours : 12;
   }
 
-  const hoursStr = hours.toString().padStart(2, '0');
-  const minutesStr = minutes.toString().padStart(2, '0');
-  const secondsStr = seconds.toString().padStart(2, '0');
+  const hoursStr = localizeDigits(hours.toString().padStart(2, '0'), language, useLocalDigits);
+  const minutesStr = localizeDigits(minutes.toString().padStart(2, '0'), language, useLocalDigits);
+  const secondsStr = localizeDigits(seconds.toString().padStart(2, '0'), language, useLocalDigits);
 
-  // Format date readout
-  const gregorianDateStr = currentTime.toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const localeMap: Record<string, string> = {
+    en: 'en-US',
+    bn: 'bn-BD',
+    hi: 'hi-IN',
+    ur: 'ur-PK',
+    ar: 'ar-SA',
+  };
+
+  let gregorianDateStr = '';
+  try {
+    gregorianDateStr = currentTime.toLocaleDateString(localeMap[language] || undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    gregorianDateStr = currentTime.toDateString();
+  }
 
   const hijriStr = todayPrayerTimes?.hijriDate
-    ? `${todayPrayerTimes.hijriDate.day} ${todayPrayerTimes.hijriDate.monthNameLocalized} ${todayPrayerTimes.hijriDate.year} ${todayPrayerTimes.hijriDate.designation}`
+    ? `${localizeDigits(todayPrayerTimes.hijriDate.day, language, useLocalDigits)} ${todayPrayerTimes.hijriDate.monthNameLocalized} ${localizeDigits(todayPrayerTimes.hijriDate.year, language, useLocalDigits)} ${todayPrayerTimes.hijriDate.designation}`
     : '';
 
   return (
-    <div className="flex flex-col items-center justify-center text-center py-4 md:py-6">
-      {/* Date Dual Header */}
-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs md:text-sm text-slate-500 dark:text-slate-400 font-medium">
+    <div className="flex flex-col items-center justify-center text-center py-1 sm:py-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-tight">
         <span>{gregorianDateStr}</span>
         {hijriStr && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{hijriStr}</span>
+            <span
+              className="text-emerald-800 dark:text-emerald-400 font-semibold"
+              title={getHijriDisclaimer(language)}
+            >
+              {hijriStr}
+            </span>
           </>
         )}
       </div>
 
-      {/* Hero Time Digits */}
-      <div className="flex items-baseline justify-center font-mono tabular-nums tracking-tighter text-slate-900 dark:text-slate-50 mt-1 select-none">
-        <span className="text-6xl sm:text-7xl md:text-8xl font-bold tracking-tight">
+      {/* aria-live="off" prevents 1-second screen-reader announcements */}
+      <div
+        aria-live="off"
+        role="timer"
+        dir="ltr"
+        className="flex items-baseline justify-center font-mono tabular-nums tracking-tight text-slate-900 dark:text-slate-50 mt-0.5 leading-none select-none"
+      >
+        <span className="text-[clamp(2.25rem,10vw,3.75rem)] font-bold tracking-tight leading-none">
           {hoursStr}:{minutesStr}
         </span>
         {prayerSettings.showSeconds && (
-          <span className="text-2xl sm:text-3xl md:text-4xl text-slate-400 dark:text-slate-500 font-semibold ml-1.5">
+          <span className="text-base sm:text-xl md:text-2xl text-slate-400 dark:text-slate-500 font-semibold ms-1">
             :{secondsStr}
           </span>
         )}
         {prayerSettings.timeFormat === '12h' && (
-          <span className="text-lg sm:text-xl md:text-2xl text-slate-500 dark:text-slate-400 font-semibold ml-2 tracking-normal uppercase">
+          <span className="text-xs sm:text-sm md:text-base text-slate-500 dark:text-slate-400 font-semibold ms-1.5 tracking-normal uppercase">
             {period}
           </span>
         )}

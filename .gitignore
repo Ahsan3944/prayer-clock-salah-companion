@@ -6,3 +6,20 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Prohibited raw provider datasets & temporary build caches (IslamHouse policy)
+.build-cache/
+.cache/
+datasets/
+data-raw/
+provider-data/
+raw-data/
+tmp/
+*.sqlite
+*.sqlite3
+*.db
+*.csv
+Hafs_*.zip
+quranenc-*.json
+hadeethenc-*.json
+islamhouse-*.json

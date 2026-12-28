@@ -25,6 +25,7 @@ export interface Translations {
   remainingInWindow: string;
   timeRemaining: string;
   windowProgress: string;
+  windowEnded: string;
   makruhNotice: string;
   makruhDescription: string;
   // Home
@@ -167,6 +168,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Translations> = {
     remainingInWindow: 'Remaining in window',
     timeRemaining: 'Time Remaining',
     windowProgress: 'Window Progress',
+    windowEnded: 'Window ended',
     makruhNotice: 'Makruh Prayer Window',
     makruhDescription: 'Voluntary prayers are prohibited during this solar transition period.',
     todaysAmal: "Today's Amal",
@@ -299,6 +301,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Translations> = {
     remainingInWindow: 'ওয়াক্ত শেষ হতে বাকি',
     timeRemaining: 'অবশিষ্ট সময়',
     windowProgress: 'ওয়াক্তের অগ্রগতি',
+    windowEnded: 'ওয়াক্ত শেষ হয়েছে',
     makruhNotice: 'মাকরূহ (নিষিদ্ধ) নামাজের সময়',
     makruhDescription: 'এই সময়ে নফল বা কাজা নামাজ আদায় করা নিষেধ।',
     todaysAmal: 'আজকের আমল',
@@ -431,6 +434,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Translations> = {
     remainingInWindow: 'वक़्त ख़त्म होने में बाक़ी',
     timeRemaining: 'बाक़ी समय',
     windowProgress: 'वक़्त की प्रगति',
+    windowEnded: 'वक़्त ख़त्म हो गया',
     makruhNotice: 'मक़रूह (मनाही) नमाज़ का वक़्त',
     makruhDescription: 'इस समय नफ़्ल या क़ज़ा नमाज़ पढ़ना मना है।',
     todaysAmal: 'आज का अमल',
@@ -563,6 +567,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Translations> = {
     remainingInWindow: 'وقت ختم ہونے میں باقی',
     timeRemaining: 'باقی وقت',
     windowProgress: 'وقت کی پیش رفت',
+    windowEnded: 'وقت ختم ہو گیا',
     makruhNotice: 'مکروہ (ممنوع) اوقات نماز',
     makruhDescription: 'اس وقت نفل یا قضاء نماز ادا کرنا منع ہے۔',
     todaysAmal: 'آج کا عمل',
@@ -695,6 +700,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Translations> = {
     remainingInWindow: 'المتبقي لانتهاء الوقت',
     timeRemaining: 'الوقت المتبقي',
     windowProgress: 'تقدم وقت الصلاة',
+    windowEnded: 'انتهى الوقت',
     makruhNotice: 'وقت كراهة الصلاة',
     makruhDescription: 'تُكره الصلاة النافلة في هذه الأوقات المنهي عنها شرعاً.',
     todaysAmal: 'عمل اليوم',

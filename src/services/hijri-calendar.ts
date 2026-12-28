@@ -8,6 +8,8 @@ export interface HijriDateInfo {
   monthNameAr: string;
   monthNameLocalized: string;
   designation: string;
+  method: 'umm_al_qura_intl' | 'tabular_arithmetic';
+  isCalculated: boolean;
 }
 
 export const HIJRI_MONTH_NAMES: Record<number, Record<SupportedLanguage, string>> = {
@@ -25,48 +27,140 @@ export const HIJRI_MONTH_NAMES: Record<number, Record<SupportedLanguage, string>
   12: { en: 'Dhu al-Hijjah', bn: 'জিলহজ্জ', hi: 'ज़ु अल-हज्जा', ur: 'ذی الحجہ', ar: 'ذُو الحِجَّة' },
 };
 
-export function gregorianToHijri(gregorianDate: Date, offsetDays: number = 0, lang: SupportedLanguage = 'en'): HijriDateInfo {
-  // Apply moon-sighting adjustment offset
-  const adjustedDate = new Date(gregorianDate.getTime() + offsetDays * 86400000);
-  
-  const y = adjustedDate.getFullYear();
-  const m = adjustedDate.getMonth() + 1;
-  const d = adjustedDate.getDate();
-
-  // Umm al-Qura standard arithmetic algorithm
-  let jd: number;
+/**
+ * Pure integer Gregorian -> Tabular Islamic conversion (Kuwaiti algorithm).
+ * Always produces exact integer day, month, and year values (fixes the prior .5 JD bug).
+ */
+function gregorianToTabularHijri(year: number, month: number, day: number): { day: number; month: number; year: number } {
+  let y = year;
+  let m = month;
   if (m <= 2) {
-    const y2 = y - 1;
-    const m2 = m + 12;
-    const a = Math.floor(y2 / 100);
-    const b = 2 - a + Math.floor(a / 4);
-    jd = Math.floor(365.25 * (y2 + 4716)) + Math.floor(30.6001 * (m2 + 1)) + d + b - 1524.5;
-  } else {
-    const a = Math.floor(y / 100);
-    const b = 2 - a + Math.floor(a / 4);
-    jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + b - 1524.5;
+    y -= 1;
+    m += 12;
   }
 
-  const l = jd - 1948440 + 10632;
-  const n = Math.floor((l - 1) / 10631);
-  const l2 = l - 10631 * n + 354;
-  const j = (Math.floor((10985 - l2) / 5316)) * (Math.floor((50 * l2) / 17719)) + (Math.floor(l2 / 5670)) * (Math.floor((43 * l2) / 15238));
-  const l3 = l2 - (Math.floor((30 - j) / 15)) * (Math.floor((17719 * j) / 50)) - (Math.floor(j / 16)) * (Math.floor((15238 * j) / 43)) + 29;
-  const hijriMonth = Math.floor((24 * l3) / 709);
-  const hijriDay = l3 - Math.floor((709 * hijriMonth) / 24);
+  const a = Math.floor(y / 100);
+  const b = 2 - a + Math.floor(a / 4);
+
+  // Integer Julian Day Number (shifted by +0.5 relative to noon JD)
+  const jd =
+    Math.floor(365.25 * (y + 4716)) +
+    Math.floor(30.6001 * (m + 1)) +
+    day +
+    b -
+    1524;
+
+  const l0 = jd - 1948440 + 10632;
+  const n = Math.floor((l0 - 1) / 10631);
+  const l1 = l0 - 10631 * n + 354;
+  const j =
+    Math.floor((10985 - l1) / 5316) * Math.floor((50 * l1) / 17719) +
+    Math.floor(l1 / 5670) * Math.floor((43 * l1) / 15238);
+  const l2 =
+    l1 -
+    Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) -
+    Math.floor(j / 16) * Math.floor((15238 * j) / 43) +
+    29;
+
+  const hijriMonth = Math.floor((24 * l2) / 709);
+  const hijriDay = Math.round(l2 - Math.floor((709 * hijriMonth) / 24));
   const hijriYear = 30 * n + j - 30;
 
-  const monthNames = HIJRI_MONTH_NAMES[hijriMonth] || HIJRI_MONTH_NAMES[1];
+  return {
+    day: Math.min(30, Math.max(1, Math.trunc(hijriDay))),
+    month: Math.min(12, Math.max(1, Math.trunc(hijriMonth))),
+    year: Math.trunc(hijriYear),
+  };
+}
+
+function tryUmmAlQuraIntl(date: Date): { day: number; month: number; year: number } | null {
+  try {
+    if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return null;
+    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    const parts = formatter.formatToParts(date);
+    const day = Number(parts.find((p) => p.type === 'day')?.value);
+    const month = Number(parts.find((p) => p.type === 'month')?.value);
+    const year = Number(parts.find((p) => p.type === 'year')?.value);
+
+    if (
+      Number.isInteger(day) &&
+      day >= 1 &&
+      day <= 30 &&
+      Number.isInteger(month) &&
+      month >= 1 &&
+      month <= 12 &&
+      Number.isInteger(year) &&
+      year >= 1300
+    ) {
+      return { day, month, year };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function gregorianToHijri(
+  gregorianDate: Date,
+  offsetDays: number = 0,
+  lang: SupportedLanguage = 'en'
+): HijriDateInfo {
+  const safeOffset = Number.isFinite(offsetDays) ? Math.trunc(offsetDays) : 0;
+
+  // Use noon UTC for calendar date arithmetic so DST shifts never skip or duplicate a day
+  const utcCalendarDate = new Date(
+    Date.UTC(
+      gregorianDate.getFullYear(),
+      gregorianDate.getMonth(),
+      gregorianDate.getDate() + safeOffset,
+      12,
+      0,
+      0
+    )
+  );
+
+  const intlResult = tryUmmAlQuraIntl(utcCalendarDate);
+  const resolved =
+    intlResult ??
+    gregorianToTabularHijri(
+      utcCalendarDate.getUTCFullYear(),
+      utcCalendarDate.getUTCMonth() + 1,
+      utcCalendarDate.getUTCDate()
+    );
+
+  const monthNames = HIJRI_MONTH_NAMES[resolved.month] || HIJRI_MONTH_NAMES[1];
 
   return {
-    day: hijriDay,
-    month: hijriMonth,
-    year: hijriYear,
+    day: resolved.day,
+    month: resolved.month,
+    year: resolved.year,
     monthNameEn: monthNames.en,
     monthNameAr: monthNames.ar,
     monthNameLocalized: monthNames[lang] || monthNames.en,
     designation: 'AH',
+    method: intlResult ? 'umm_al_qura_intl' : 'tabular_arithmetic',
+    isCalculated: true,
   };
+}
+
+export function getHijriDisclaimer(lang: SupportedLanguage): string {
+  switch (lang) {
+    case 'bn':
+      return 'হিজরি তারিখ গাণিতিকভাবে নির্ণিত। স্থানীয় চাঁদ দেখার ভিত্তিতে ১–২ দিন পার্থক্য হতে পারে।';
+    case 'hi':
+      return 'हिजरी तारीख गणना पर आधारित है। स्थानीय चाँद दिखने के आधार पर १–२ दिन का अंतर हो सकता है।';
+    case 'ur':
+      return 'ہجری تاریخ حسابی بنیاد پر ہے، مقامی رویتِ ہلال کے مطابق ۱ تا ۲ دن کا فرق ہو سکتا ہے۔';
+    case 'ar':
+      return 'التاريخ الهجري محسوب فلكياً، وقد يختلف يوماً أو يومين حسب رؤية الهلال المحلية.';
+    default:
+      return 'Hijri dates are astronomically calculated and may differ by 1–2 days from local moon sighting.';
+  }
 }
 
 export const VERIFIED_HISTORICAL_EVENTS: HistoricalEvent[] = [
@@ -220,7 +314,7 @@ export const VERIFIED_HISTORICAL_EVENTS: HistoricalEvent[] = [
       ur: 'حج کا عظیم ترین رکن جب حجاج میدان عرفات میں وقوف کرتے ہیں۔ غیر حجاج کے لیے اس دن کا روزہ گذشتہ اور آئندہ سال کے گناہوں کا کفارہ ہے۔',
       ar: 'أعظم أيام السنة وركن الحج الأكبر، وصيامه لغير الحاج يكفر ذنوب سنة ماضية وسنة باقية كما صح في الحديث النبوي.',
     },
-    sourceReferences: ['Sahih Muslim (Book 6, Hadith 2603)', 'Sunan an-Nasa\'i (Hadith 3004)'],
+    sourceReferences: ['Sahih Muslim (Book 6, Hadith 2603)', "Sunan an-Nasa'i (Hadith 3004)"],
     confidence: 'Confirmed',
   },
   {
