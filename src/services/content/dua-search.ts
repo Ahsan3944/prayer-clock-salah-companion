@@ -27,15 +27,17 @@ export interface DuaSearchFilters {
   query?: string;
   categoryId?: DuaCategoryId | null;
   routineId?: DuaRoutineId | null;
+  grade?: DuaEntry['grade'] | null;
 }
 
 export function searchDuas(entries: DuaEntry[], filters: DuaSearchFilters): DuaEntry[] {
-  const { query = '', categoryId = null, routineId = null } = filters;
+  const { query = '', categoryId = null, routineId = null, grade = null } = filters;
   const qNorm = normalizeQuery(query);
 
   return entries.filter((d) => {
     if (categoryId && d.categoryId !== categoryId) return false;
     if (routineId && !d.routines?.includes(routineId)) return false;
+    if (grade && d.grade !== grade) return false;
     if (!qNorm) return true;
 
     const haystacks = [
@@ -66,11 +68,13 @@ export function searchDuas(entries: DuaEntry[], filters: DuaSearchFilters): DuaE
 export function searchLessons(
   lessons: LessonEntry[],
   query: string,
-  topicGroup: LessonEntry['topicGroup'] | 'all'
+  topicGroup: LessonEntry['topicGroup'] | 'all',
+  classification: LessonEntry['classification'] | 'all' = 'all'
 ): LessonEntry[] {
   const qNorm = normalizeQuery(query);
   return lessons.filter((l) => {
     if (topicGroup !== 'all' && l.topicGroup !== topicGroup) return false;
+    if (classification !== 'all' && l.classification !== classification) return false;
     if (!qNorm) return true;
     const haystacks = [
       l.title.en,
@@ -80,10 +84,20 @@ export function searchLessons(
       l.title.ar,
       l.situation.en,
       l.situation.bn,
+      l.situation.hi,
+      l.situation.ur,
       l.guidance.en,
       l.guidance.bn,
+      l.guidance.hi,
+      l.guidance.ur,
       l.whatToSayArabic || '',
       l.whatToSayTransliteration || '',
+      l.whatToSayTransliterationByLang?.bn || '',
+      l.whatToSayTransliterationByLang?.hi || '',
+      l.whatToSayTransliterationByLang?.ur || '',
+      l.responseTransliterationByLang?.bn || '',
+      l.responseTransliterationByLang?.hi || '',
+      l.responseTransliterationByLang?.ur || '',
       l.sourceReference,
       ...l.searchKeywords,
     ];

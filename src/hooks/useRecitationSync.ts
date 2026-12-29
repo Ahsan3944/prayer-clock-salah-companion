@@ -22,6 +22,7 @@ import {
   resolveHighlightTarget,
 } from '../services/audio/quran-alignment-service';
 import { getSurahMeta } from '../data/surahs-meta';
+import { formatSurahName } from '../services/content/display-labels';
 
 const BATCH_SIZE = 10;
 
@@ -208,12 +209,7 @@ export function useRecitationSync(params: {
     const media = audioPlayer.getMediaElement();
     if (!media) return;
 
-    const sMeta = getSurahMeta(syncMeta.surah);
-    const surahLabel = sMeta
-      ? uiLanguage === 'bn'
-        ? sMeta.nameBn
-        : sMeta.nameEn
-      : `Surah ${syncMeta.surah}`;
+    const surahLabel = formatSurahName(syncMeta.surah, uiLanguage);
 
     let rafId = 0;
     let cancelled = false;

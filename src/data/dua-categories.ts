@@ -1,4 +1,4 @@
-import { DuaCategoryMeta } from '../types';
+import { DuaCategoryId, DuaCategoryMeta, SupportedLanguage } from '../types';
 
 export const DUA_CATEGORIES: DuaCategoryMeta[] = [
   {
@@ -73,13 +73,13 @@ export const DUA_CATEGORIES: DuaCategoryMeta[] = [
       ar: 'المنزل والدخول',
     },
     description: {
-      en: 'Entering and leaving the home',
-      bn: 'বাড়ি থেকে বের হওয়া ও প্রবেশের দুআ',
-      hi: 'घर से निकलने और दाख़िल होने की दुआएं',
-      ur: 'گھر سے نکلنے اور داخل ہونے کی دعائیں',
-      ar: 'أدعية الخروج والدخول إلى المنزل',
+      en: 'Entering and leaving home, and daily mirror etiquette',
+      bn: 'বাড়ি থেকে বের হওয়া, প্রবেশ ও আয়না দেখার দুআ',
+      hi: 'घर से निकलने, दाख़िल होने और आईने की दुआएं',
+      ur: 'گھر سے نکلنے، داخل ہونے اور آئینے کی دعائیں',
+      ar: 'أدعية الخروج والدخول إلى المنزل والمرآة',
     },
-    subcategories: ['Home Entry', 'Leaving Home'],
+    subcategories: ['Home Entry', 'Leaving Home', 'Daily Manners'],
   },
   {
     id: 'purification',
@@ -173,11 +173,11 @@ export const DUA_CATEGORIES: DuaCategoryMeta[] = [
       ar: 'المرض والشفاء',
     },
     description: {
-      en: 'Seeking healing and visiting the sick',
-      bn: 'রোগমুক্তির দুআ ও অসুস্থ ব্যক্তিকে দেখতে যাওয়া',
-      hi: 'शिफ़ा और मरीज़ की अयादत की दुआएं',
-      ur: 'شفاء اور عیادتِ مریض کی دعائیں',
-      ar: 'أدعية المرض وعيادة المريض والشفاء',
+      en: 'Body pain, seeking healing, and visiting the sick',
+      bn: 'শরীরের ব্যথা, রোগমুক্তির দুআ ও অসুস্থ ব্যক্তিকে দেখতে যাওয়া',
+      hi: 'दर्द, शिफ़ा और मरीज़ की अयादत की दुआएं',
+      ur: 'درد، شفاء اور عیادتِ مریض کی دعائیں',
+      ar: 'أدعية الوجع والمرض وعيادة المريض والشفاء',
     },
     subcategories: ['Health & Shifa', 'Visiting the Sick'],
   },
@@ -193,11 +193,11 @@ export const DUA_CATEGORIES: DuaCategoryMeta[] = [
       ar: 'الهم والحفظ',
     },
     description: {
-      en: 'Relief from distress, fear, and seeking refuge',
-      bn: 'উদ্বেগ, ভয় ও বিপদ থেকে মুক্তির এবং আশ্রয়ের দুআ',
-      hi: 'ग़म, डर और हिफ़ाज़त की दुआएं',
-      ur: 'غم، خوف اور پناہ کی دعائیں',
-      ar: 'أدعية الكرب والخوف والاستعاذة',
+      en: 'Relief from distress, setbacks, fear, and seeking refuge',
+      bn: 'উদ্বেগ, ক্ষতি, ভয় ও বিপদ থেকে মুক্তির এবং আশ্রয়ের দুআ',
+      hi: 'ग़म, नुक़सान, डर और हिफ़ाज़त की दुआएं',
+      ur: 'غم، نقصان، خوف اور پناہ کی دعائیں',
+      ar: 'أدعية الكرب والابتلاء والخوف والاستعاذة',
     },
     subcategories: ['Anxiety & Distress', 'Fear & Protection'],
   },
@@ -346,3 +346,78 @@ export const DUA_CATEGORIES: DuaCategoryMeta[] = [
 export function getDuaCategoryMeta(id: DuaCategoryMeta['id']): DuaCategoryMeta | undefined {
   return DUA_CATEGORIES.find((c) => c.id === id);
 }
+
+export interface DuaCategorySection {
+  id: 'worship_salah' | 'daily_life' | 'guidance_protection';
+  title: Record<SupportedLanguage, string>;
+  subtitle: Record<SupportedLanguage, string>;
+  categoryIds: DuaCategoryId[];
+}
+
+/**
+ * Logical 3-tier structure grouping all 17 verified Dua categories without duplication.
+ */
+export const DUA_CATEGORY_SECTIONS: DuaCategorySection[] = [
+  {
+    id: 'worship_salah',
+    title: {
+      en: 'Salah & Daily Worship',
+      bn: 'নামাজ ও দৈনন্দিন ইবাদত',
+      hi: 'नमाज़ व रोज़ाना इबादत',
+      ur: 'نماز اور روزمرہ عبادت',
+      ar: 'الصلاة والعبادة اليومية',
+    },
+    subtitle: {
+      en: 'Morning/evening adhkar, post-Salah, mosque, purification & sleep',
+      bn: 'সকাল-সন্ধ্যার যিকির, নামাজ পরবর্তী দুআ, মসজিদ, পবিত্রতা ও ঘুম',
+      hi: 'सुबह-शाम के अज़कार, नमाज़ के बाद, मस्जिद, पाकीज़गी व नींद',
+      ur: 'صبح و شام کے اذکار، نماز کے بعد، مسجد، طہارت اور نیند',
+      ar: 'أذكار الصباح والمساء وما بعد الصلاة والمسجد والطهارة والنوم',
+    },
+    categoryIds: ['morning_evening', 'post_salah', 'mosque_adhan', 'purification', 'sleep_waking'],
+  },
+  {
+    id: 'daily_life',
+    title: {
+      en: 'Daily Life & Manners',
+      bn: 'দৈনন্দিন জীবন ও আদব',
+      hi: 'दैनिक जीवन व आदाब',
+      ur: 'روزمرہ زندگی اور آداب',
+      ar: 'الحياة اليومية والآداب',
+    },
+    subtitle: {
+      en: 'Home, food & clothing, travel, family & weather',
+      bn: 'বাড়ি, খাবার ও পোশাক, সফর, পরিবার ও আবহাওয়া',
+      hi: 'घर, खाना-लिबास, सफ़र, परिवार व मौसम',
+      ur: 'گھر، کھانا و لباس، سفر، خاندان اور موسم',
+      ar: 'المنزل والطعام واللباس والسفر والأسرة والطقس',
+    },
+    categoryIds: ['home_daily', 'food_clothing', 'travel', 'family_marriage', 'weather_seasons'],
+  },
+  {
+    id: 'guidance_protection',
+    title: {
+      en: 'Quran, Protection & Occasions',
+      bn: 'কুরআন, সুরক্ষা ও বিশেষ আমল',
+      hi: 'क़ुरआन, हिफ़ाज़त व ख़ास मौके',
+      ur: 'قرآن، حفاظت اور خاص مواقع',
+      ar: 'القرآن والحفظ والمناسبات',
+    },
+    subtitle: {
+      en: 'Quranic duas, istighfar, protection, knowledge, healing, Ramadan & funeral',
+      bn: 'কুরআনের দুআ, তওবা, সুরক্ষা, জ্ঞান, শিফা, রমজান-হজ ও জানাযা',
+      hi: 'क़ुरआनी दुआएं, तौबा, हिफ़ाज़त, इल्म, शिफ़ा, रमज़ान-हज व जनाज़ा',
+      ur: 'قرآنی دعائیں، توبہ، حفاظت، علم، شفاء، رمضان و حج اور جنازہ',
+      ar: 'الأدعية القرآنية والاستغفار والحفظ والعلم والشفاء ورمضان والجنائز',
+    },
+    categoryIds: [
+      'quranic_prophets',
+      'repentance_gratitude',
+      'anxiety_protection',
+      'knowledge_provision',
+      'health_sick',
+      'ramadan_hajj',
+      'funeral_graveyard',
+    ],
+  },
+];

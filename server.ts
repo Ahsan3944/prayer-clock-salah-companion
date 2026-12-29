@@ -1,19 +1,47 @@
 import 'dotenv/config';
-import express, { Request, Response } from 'express';
+import express from 'express';
+import type { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import {
-  isPreviewOrLocalHostname,
-  parsePublicPath,
-  resolvePublicOrigin,
-} from './src/seo/seo-config';
-import {
-  generateRobotsTxt,
-  generateSitemapXml,
-  injectSeoIntoHtml,
-  renderNotFoundHtml,
-} from './src/seo/seo-renderer';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+interface SeoModule {
+  isPreviewOrLocalHostname: (hostname: string) => boolean;
+  parsePublicPath: (pathname: string) => ReturnType<any> | null;
+  resolvePublicOrigin: (rawOrigin?: string | null) => string;
+  generateRobotsTxt: (origin: string, isPreviewOrDev: boolean) => string;
+  generateSitemapXml: (origin: string) => string;
+  injectSeoIntoHtml: (opts: {
+    templateHtml: string;
+    parsed: any;
+    publicOrigin: string;
+    isPreviewOrDev: boolean;
+    googleVerification?: string;
+    bingVerification?: string;
+  }) => string;
+  renderNotFoundHtml: (reqPath: string, publicOrigin: string) => string;
+}
+
+async function loadSeoModule(baseDir: string, isProd: boolean): Promise<SeoModule> {
+  const bundledPath = path.join(baseDir, 'dist', '_server', 'seo-server.mjs');
+  if (isProd) {
+    if (!fs.existsSync(bundledPath)) {
+      throw new Error(`Missing production SEO bundle at ${bundledPath}. Run "npm run build" first.`);
+    }
+    return (await import(pathToFileURL(bundledPath).href)) as SeoModule;
+  }
+
+  // Dev mode under tsx loads live TypeScript source; fall back to built bundle under plain node
+  try {
+    const devEntry = pathToFileURL(path.join(baseDir, 'src', 'seo', 'server-entry.ts')).href;
+    return (await import(devEntry)) as SeoModule;
+  } catch (err) {
+    if (fs.existsSync(bundledPath)) {
+      return (await import(pathToFileURL(bundledPath).href)) as SeoModule;
+    }
+    throw err;
+  }
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -144,6 +172,16 @@ async function sendReportViaProvider(params: {
 }
 
 async function startServer() {
+  const {
+    isPreviewOrLocalHostname,
+    parsePublicPath,
+    resolvePublicOrigin,
+    generateRobotsTxt,
+    generateSitemapXml,
+    injectSeoIntoHtml,
+    renderNotFoundHtml,
+  } = await loadSeoModule(__dirname, isProduction);
+
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '16kb' }));
@@ -335,6 +373,10 @@ async function startServer() {
   } else {
     const distDir = path.join(__dirname, 'dist');
     const distIndexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
+    // Never expose internal compiled server bundle over HTTP
+    app.use('/_server', (_req: Request, res: Response) => {
+      res.status(404).type('text/plain').send('Not Found');
+    });
     app.use(express.static(distDir, { index: false }));
     app.get('*', (req: Request, res: Response) => {
       const reqPath = req.path;

@@ -5,16 +5,18 @@ import {
   ChevronRight,
   Download,
   Globe,
+  Hash,
   Library,
   Pause,
   Search,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BUKHARI_BOOKS_INDEX, findBukhariBookByHadithNumber } from '../../data/bukhari-books-index';
 import { VERIFIED_HADITHS } from '../../data/verified-content';
-import { BukhariBookSummary, HadithRecord } from '../../types';
+import { BukhariBookSummary, HadithRecord, SupportedLanguage } from '../../types';
 import {
   downloadBukhariPack,
   ESSENTIAL_WORSHIP_BOOKS,
@@ -24,7 +26,7 @@ import { localizeDigits } from '../../services/prayer-service';
 import { AudioPlayerSnapshot, audioPlayer } from '../../services/audio/audio-player';
 import { filterQuarantinedItems } from '../../services/content/quarantine-registry';
 import { isTtsSupported } from '../../services/providers/quran-audio-adapter';
-import { UI_LABELS } from '../../services/content/display-labels';
+import { UI_LABELS, localizeHadithGrade } from '../../services/content/display-labels';
 import { captureWindowScroll, restoreScrollSnapshot } from '../../services/navigation/scroll-restoration';
 import { HadithDetailModal } from './HadithDetailModal';
 import { BukhariBookReaderModal } from './BukhariBookReaderModal';
@@ -32,7 +34,101 @@ import { HadeethEncPanel } from './HadeethEncPanel';
 
 const HADITH_STATE_KEY = 'salah_hadith_ui_state';
 
-function readHadithUiState(): { tabMode?: HadithTabMode; searchQuery?: string } {
+type HadithTabMode = 'bukhari_all' | 'curated' | 'hadeethenc' | 'bookmarks';
+type BukhariScope = 'essential' | 'all';
+
+const ESSENTIAL_BOOK_SET = new Set(ESSENTIAL_WORSHIP_BOOKS);
+
+const HADITH_COMPACT_LABELS: Record<
+  SupportedLanguage,
+  {
+    tabBukhariShort: string;
+    tabCuratedShort: string;
+    tabEncShort: string;
+    tabSavedShort: string;
+    featuredHeading: string;
+    essentialBooks: string;
+    allBooks: string;
+    offlinePacksTitle: string;
+    offlinePacksHint: string;
+    jumpPlaceholder: string;
+    jumpLabel: string;
+    booksHeading: string;
+  }
+> = {
+  en: {
+    tabBukhariShort: 'Bukhari',
+    tabCuratedShort: 'Verified',
+    tabEncShort: 'Topics',
+    tabSavedShort: 'Saved',
+    featuredHeading: 'Verified Featured Hadiths',
+    essentialBooks: 'Essential',
+    allBooks: 'All Books',
+    offlinePacksTitle: 'Offline Bukhari Packs',
+    offlinePacksHint: 'Save books for offline reading. Manage storage in Settings → Downloads.',
+    jumpPlaceholder: 'Hadith #1–7563',
+    jumpLabel: 'Jump to #',
+    booksHeading: 'Sahih al-Bukhari Books',
+  },
+  bn: {
+    tabBukhariShort: 'বুখারী',
+    tabCuratedShort: 'বাছাইকৃত',
+    tabEncShort: 'বিষয়ভিত্তিক',
+    tabSavedShort: 'সংরক্ষিত',
+    featuredHeading: 'বাছাইকৃত সহীহ হাদীস',
+    essentialBooks: 'জরুরি কিতাব',
+    allBooks: 'সব কিতাব',
+    offlinePacksTitle: 'অফলাইন বুখারী ডাউনলোড',
+    offlinePacksHint: 'অফলাইনে পড়তে কিতাব সংরক্ষণ করুন। স্টোরেজ মুছতে: সেটিংস → ডাউনলোড।',
+    jumpPlaceholder: 'হাদীস নং ১–৭৫৬৩',
+    jumpLabel: 'হাদীস নং',
+    booksHeading: 'সহীহ বুখারীর কিতাবসমূহ',
+  },
+  hi: {
+    tabBukhariShort: 'बुख़ारी',
+    tabCuratedShort: 'सत्यापित',
+    tabEncShort: 'विषयवार',
+    tabSavedShort: 'सहेजे',
+    featuredHeading: 'चुनिंदा सहीह हदीसें',
+    essentialBooks: 'ज़रूरी किताबें',
+    allBooks: 'सभी किताबें',
+    offlinePacksTitle: 'ऑफ़लाइन बुख़ारी डाउनलोड',
+    offlinePacksHint: 'ऑफ़लाइन पढ़ने के लिए किताबें सहेजें। स्टोरेज: सेटिंग्स → डाउनलोड।',
+    jumpPlaceholder: 'हदीस नं 1–7563',
+    jumpLabel: 'हदीस नं',
+    booksHeading: 'सहीह बुख़ारी की किताबें',
+  },
+  ur: {
+    tabBukhariShort: 'بخاری',
+    tabCuratedShort: 'منتخب',
+    tabEncShort: 'موضوعات',
+    tabSavedShort: 'محفوظ',
+    featuredHeading: 'منتخب صحیح احادیث',
+    essentialBooks: 'اہم کتب',
+    allBooks: 'تمام کتب',
+    offlinePacksTitle: 'آف لائن بخاری ڈاؤن لوڈ',
+    offlinePacksHint: 'آف لائن مطالعے کے لیے کتابیں محفوظ کریں۔ اسٹوریج: سیٹنگز ← ڈاؤن لوڈ۔',
+    jumpPlaceholder: 'حدیث نمبر 1–7563',
+    jumpLabel: 'حدیث نمبر',
+    booksHeading: 'صحیح البخاری کی کتابیں',
+  },
+  ar: {
+    tabBukhariShort: 'البخاري',
+    tabCuratedShort: 'مختارات',
+    tabEncShort: 'الموسوعة',
+    tabSavedShort: 'المحفوظات',
+    featuredHeading: 'أحاديث صحيحة مختارة',
+    essentialBooks: 'الأساسية',
+    allBooks: 'كل الكتب',
+    offlinePacksTitle: 'حزم البخاري دون اتصال',
+    offlinePacksHint: 'احفظ الكتب للقراءة دون إنترنت. إدارة التخزين: الإعدادات ← التنزيلات.',
+    jumpPlaceholder: 'رقم الحديث 1–7563',
+    jumpLabel: 'رقم الحديث',
+    booksHeading: 'كتب صحيح البخاري',
+  },
+};
+
+function readHadithUiState(): { tabMode?: HadithTabMode; searchQuery?: string; bookScope?: BukhariScope } {
   if (typeof window === 'undefined' || !window.sessionStorage) return {};
   try {
     const raw = window.sessionStorage.getItem(HADITH_STATE_KEY);
@@ -41,8 +137,6 @@ function readHadithUiState(): { tabMode?: HadithTabMode; searchQuery?: string } 
     return {};
   }
 }
-
-type HadithTabMode = 'bukhari_all' | 'hadeethenc' | 'curated' | 'bookmarks';
 
 export const HadithView: React.FC = () => {
   const {
@@ -55,11 +149,17 @@ export const HadithView: React.FC = () => {
     notify,
   } = useApp();
   const savedUi = readHadithUiState();
-  const [tabMode, setTabMode] = useState<HadithTabMode>(savedUi.tabMode || 'bukhari_all');
+  const ui = HADITH_COMPACT_LABELS[language] || HADITH_COMPACT_LABELS.en;
 
-  // Search & Filter state
+  const [tabMode, setTabMode] = useState<HadithTabMode>(savedUi.tabMode || 'bukhari_all');
+  const [bookScope, setBookScope] = useState<BukhariScope>(savedUi.bookScope || 'essential');
+
+  // Search, Jump & Offline Drawer state
   const [searchQuery, setSearchQuery] = useState(savedUi.searchQuery || '');
   const [hadithNumberJump, setHadithNumberJump] = useState('');
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [offlineOpen, setOfflineOpen] = useState(false);
+
   const [selectedCuratedHadith, setSelectedCuratedHadith] = useState<HadithRecord | null>(null);
   const [playerSnap, setPlayerSnap] = useState<AudioPlayerSnapshot | null>(null);
 
@@ -81,11 +181,11 @@ export const HadithView: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined' || !window.sessionStorage) return;
     try {
-      window.sessionStorage.setItem(HADITH_STATE_KEY, JSON.stringify({ tabMode, searchQuery }));
+      window.sessionStorage.setItem(HADITH_STATE_KEY, JSON.stringify({ tabMode, searchQuery, bookScope }));
     } catch {
       // ignore
     }
-  }, [tabMode, searchQuery]);
+  }, [tabMode, searchQuery, bookScope]);
 
   // Restore scroll position when returning to Hadith view
   useEffect(() => {
@@ -138,9 +238,14 @@ export const HadithView: React.FC = () => {
     (b) => b.startsWith('hadith_') || b.startsWith('bukhari_') || b.startsWith('hadeethenc_')
   );
 
-  // Filter Bukhari books by search
+  const hasSearch = searchQuery.trim().length > 0;
+
+  // When searching, search across all 97 books automatically; otherwise honor Essential (18) vs All (97)
   const filteredBukhariBooks = BUKHARI_BOOKS_INDEX.filter((b) => {
-    if (!searchQuery.trim()) return true;
+    if (!hasSearch && bookScope === 'essential' && !ESSENTIAL_BOOK_SET.has(b.bookNumber)) {
+      return false;
+    }
+    if (!hasSearch) return true;
     const q = searchQuery.toLowerCase();
     return (
       b.titleEn.toLowerCase().includes(q) ||
@@ -161,6 +266,7 @@ export const HadithView: React.FC = () => {
     if (book) {
       setJumpHadithTarget(num);
       setActiveBukhariBook(book);
+      setJumpOpen(false);
     }
   };
 
@@ -170,6 +276,7 @@ export const HadithView: React.FC = () => {
         ? ESSENTIAL_WORSHIP_BOOKS
         : BUKHARI_BOOKS_INDEX.map((b) => b.bookNumber);
 
+    setOfflineOpen(true);
     setDownloadProgress({ done: 0, total: list.length });
 
     try {
@@ -178,7 +285,7 @@ export const HadithView: React.FC = () => {
       });
       const updated = await getCachedBukhariBookNumbers();
       setCachedBookNumbers(updated);
-      notify(`${updated.length} / 97`, 'success');
+      notify(`${fmtNum(updated.length)} / ${fmtNum(97)}`, 'success');
     } catch {
       notify(ex.errServerMsg, 'warning');
     } finally {
@@ -187,209 +294,356 @@ export const HadithView: React.FC = () => {
   };
 
   const tabs: Array<{ id: HadithTabMode; label: string; icon: React.ReactNode }> = [
-    { id: 'bukhari_all', label: ex.tabBukhari, icon: <Library className="w-3.5 h-3.5 shrink-0" /> },
-    { id: 'hadeethenc', label: ex.tabHadeethEnc, icon: <Globe className="w-3.5 h-3.5 shrink-0" /> },
-    { id: 'curated', label: ex.tabCurated, icon: <Sparkles className="w-3.5 h-3.5 shrink-0" /> },
+    { id: 'bukhari_all', label: ui.tabBukhariShort, icon: <Library className="w-3.5 h-3.5 shrink-0 hidden sm:inline" /> },
+    { id: 'curated', label: ui.tabCuratedShort, icon: <Sparkles className="w-3.5 h-3.5 shrink-0 hidden sm:inline" /> },
+    { id: 'hadeethenc', label: ui.tabEncShort, icon: <Globe className="w-3.5 h-3.5 shrink-0 hidden sm:inline" /> },
     {
       id: 'bookmarks',
-      label: `${ex.tabBookmarks} (${fmtNum(hadithBookmarkIds.length)})`,
-      icon: <Bookmark className="w-3.5 h-3.5 shrink-0" />,
+      label: `${ui.tabSavedShort} (${fmtNum(hadithBookmarkIds.length)})`,
+      icon: <Bookmark className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />,
     },
   ];
 
+  const featuredHadiths = VERIFIED_HADITHS.slice(0, 2);
+  const essentialCount = ESSENTIAL_WORSHIP_BOOKS.length;
+
   return (
-    <div className="w-full flex flex-col gap-4 pb-24">
-      {/* 4-Tab Switcher */}
-      <div
-        role="tablist"
-        aria-label={t.navHadith}
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl"
-      >
-        {tabs.map((tab) => {
-          const active = tabMode === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTabMode(tab.id)}
-              className={`min-h-[42px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                active
-                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {tab.icon}
-              <span className="truncate">{tab.label}</span>
-            </button>
-          );
-        })}
+    <div
+      className="w-full flex flex-col gap-3"
+      style={{ paddingBottom: 'calc(var(--player-offset, 0px) + 5.5rem)' }}
+    >
+      {/* Ultra-compact Single-Row Sticky 4-Tab Bar (~44px on mobile) */}
+      <div className="sticky top-12 sm:top-14 z-20 -mx-4 px-3 sm:px-4 py-1.5 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70">
+        <div
+          role="tablist"
+          aria-label={t.navHadith}
+          className="grid grid-cols-4 gap-0.5 p-0.5 bg-slate-200/75 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl"
+        >
+          {tabs.map((tab) => {
+            const active = tabMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTabMode(tab.id)}
+                className={`min-h-[32px] sm:min-h-[34px] px-1 inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap truncate ${
+                  active
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tab.icon}
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* MODE 1: COMPLETE SAHIH AL-BUKHARI */}
+      {/* MODE 1: SAHIH AL-BUKHARI (COMPACT, HADITH-FIRST) */}
       {tabMode === 'bukhari_all' && (
-        <div className="flex flex-col gap-4">
-          {/* Direct Hadith # Jump Bar */}
-          <form
-            onSubmit={handleJumpToHadith}
-            className="flex items-end gap-2 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-900 to-teal-900 text-white shadow-sm"
-          >
-            <div className="flex-1 min-w-0">
-              <label
-                htmlFor="bukhari-jump-input"
-                className="text-[11px] uppercase font-bold text-emerald-200 tracking-wider block mb-1"
-              >
-                {ex.tabBukhari} (#1–#7563)
-              </label>
+        <div className="flex flex-col gap-3">
+          {/* Single Slim Action Row: Search + Jump # Toggle + Offline Pack Toggle */}
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <input
-                id="bukhari-jump-input"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`${ex.search} (${ui.tabBukhariShort})...`}
+                className="w-full min-h-[38px] ps-8 pe-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={ex.search}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setJumpOpen((v) => !v);
+                setOfflineOpen(false);
+              }}
+              aria-expanded={jumpOpen}
+              aria-label={ui.jumpPlaceholder}
+              title={ui.jumpPlaceholder}
+              className={`min-h-[38px] px-2.5 inline-flex items-center gap-1 rounded-xl border text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+                jumpOpen
+                  ? 'bg-emerald-800 text-white border-emerald-700'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <Hash className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{ex.jump}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOfflineOpen((v) => !v);
+                setJumpOpen(false);
+              }}
+              aria-expanded={offlineOpen || Boolean(downloadProgress)}
+              aria-label={ui.offlinePacksTitle}
+              title={ui.offlinePacksTitle}
+              className={`min-h-[38px] px-2.5 inline-flex items-center gap-1 rounded-xl border text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
+                offlineOpen || downloadProgress
+                  ? 'bg-emerald-800 text-white border-emerald-700'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="font-mono tabular-nums">
+                {fmtNum(cachedBookNumbers.length)}/{fmtNum(97)}
+              </span>
+            </button>
+          </div>
+
+          {/* Expandable Direct Hadith # Jump Form (hidden by default to save screen space) */}
+          {jumpOpen && (
+            <form
+              onSubmit={handleJumpToHadith}
+              className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/90 border border-emerald-800 text-white"
+            >
+              <input
                 type="number"
                 min="1"
                 max="7563"
-                placeholder="1–7563"
+                autoFocus
+                placeholder={ui.jumpPlaceholder}
                 value={hadithNumberJump}
                 onChange={(e) => setHadithNumberJump(e.target.value)}
-                className="w-full min-h-[40px] bg-white/10 border border-white/20 rounded-xl px-3 py-1.5 text-sm text-white placeholder:text-white/60 focus:outline-none focus:bg-white/20"
+                className="flex-1 min-w-0 min-h-[36px] bg-white/10 border border-white/20 rounded-lg px-3 text-xs text-white placeholder:text-white/60 focus:outline-none focus:bg-white/20"
               />
-            </div>
-            <button
-              type="submit"
-              className="min-h-[40px] px-4 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs transition-colors shrink-0 cursor-pointer"
-            >
-              {ex.jump}
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="min-h-[36px] px-3.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs shrink-0 cursor-pointer"
+              >
+                {ex.jump}
+              </button>
+            </form>
+          )}
 
-          {/* Offline Pack Download Banner */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                <Download className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                <span>{ex.downloadsTitle}</span>
+          {/* Expandable Compact Offline Pack Drawer (hidden by default unless downloading) */}
+          {(offlineOpen || downloadProgress) && (
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    {ui.offlinePacksTitle} ({fmtNum(cachedBookNumbers.length)} / {fmtNum(97)})
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    {ui.offlinePacksHint}
+                  </p>
+                </div>
+                {!downloadProgress && (
+                  <button
+                    type="button"
+                    onClick={() => setOfflineOpen(false)}
+                    className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                    aria-label={ex.remove}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {fmtNum(cachedBookNumbers.length)} / {fmtNum(97)} — {ex.cachedBukhariLabel}
-              </p>
+
+              {downloadProgress ? (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px] text-slate-500 font-mono tabular-nums">
+                    <span>{ex.loading}</span>
+                    <span>
+                      {fmtNum(downloadProgress.done)} / {fmtNum(downloadProgress.total)}
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className="bg-emerald-700 h-full transition-all"
+                      style={{ width: `${(downloadProgress.done / downloadProgress.total) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPack('essential')}
+                    className="min-h-[34px] px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
+                    {ui.essentialBooks} ({fmtNum(essentialCount)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPack('full')}
+                    className="min-h-[34px] px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {ui.allBooks} ({fmtNum(97)})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Featured Verified Hadiths (immediately visible so the user sees actual Hadiths right away) */}
+          {!hasSearch && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h2 className="text-xs font-bold tracking-wide text-slate-700 dark:text-slate-300">
+                  {ui.featuredHeading}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTabMode('curated')}
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-0.5 hover:underline cursor-pointer"
+                >
+                  <span>
+                    {ex.viewAll} ({fmtNum(VERIFIED_HADITHS.length)})
+                  </span>
+                  <ChevronRight className="w-3 h-3 rtl:rotate-180" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {featuredHadiths.map((hadith) => {
+                  const colName = hadith.collectionName[language] || hadith.collectionName.en;
+                  const translation = hadith.translations[language] || hadith.translations.en;
+                  return (
+                    <button
+                      key={hadith.id}
+                      type="button"
+                      onClick={() => setSelectedCuratedHadith(hadith)}
+                      className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/70 text-start transition-colors cursor-pointer flex flex-col justify-between gap-2"
+                    >
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                            {localizeHadithGrade(hadith.grading, language)} · {colName} #{fmtNum(hadith.hadithNumber)}
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 rtl:rotate-180" />
+                        </div>
+                        <p
+                          dir="rtl"
+                          lang="ar"
+                          className="text-[15px] font-amiri text-slate-900 dark:text-slate-100 leading-relaxed line-clamp-1 text-end"
+                        >
+                          {hadith.arabicText}
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug line-clamp-2">
+                          {translation}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Books Section Header + Essential (18) vs All Books (97) Switch */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h2 className="text-xs font-bold tracking-wide text-slate-700 dark:text-slate-300 truncate">
+                {ui.booksHeading}
+              </h2>
+              {!hasSearch && (
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setBookScope('essential')}
+                    className={`min-h-[26px] px-2 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                      bookScope === 'essential'
+                        ? 'bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {ui.essentialBooks} ({fmtNum(essentialCount)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookScope('all')}
+                    className={`min-h-[26px] px-2 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                      bookScope === 'all'
+                        ? 'bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {ui.allBooks} ({fmtNum(97)})
+                  </button>
+                </div>
+              )}
             </div>
 
-            {downloadProgress ? (
-              <div className="w-full sm:w-48 flex flex-col gap-1">
-                <div className="flex justify-between text-[11px] text-slate-500 font-mono">
-                  <span>{ex.loading}</span>
-                  <span>
-                    {fmtNum(downloadProgress.done)} / {fmtNum(downloadProgress.total)}
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-emerald-700 h-full transition-all"
-                    style={{ width: `${(downloadProgress.done / downloadProgress.total) * 100}%` }}
-                  />
-                </div>
+            {filteredBukhariBooks.length === 0 ? (
+              <div className="p-6 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                {ex.noRecentReading}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleDownloadPack('essential')}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 transition-colors cursor-pointer"
-                >
-                  {ex.download} (17)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadPack('full')}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-                >
-                  {ex.download} (97)
-                </button>
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:divide-y-0 sm:gap-2 sm:p-2 sm:bg-transparent sm:dark:bg-transparent sm:border-0">
+                {filteredBukhariBooks.map((book) => {
+                  const isCached = cachedBookNumbers.includes(book.bookNumber);
+                  const titleLocalized =
+                    (language === 'bn' && book.titleBn) ||
+                    (language === 'ur' && book.titleUr) ||
+                    (language === 'hi' && book.titleHi) ||
+                    (language === 'ar' && book.titleAr) ||
+                    book.titleEn;
+
+                  return (
+                    <button
+                      key={book.bookNumber}
+                      type="button"
+                      onClick={() => {
+                        setJumpHadithTarget(undefined);
+                        setActiveBukhariBook(book);
+                      }}
+                      className="w-full px-3.5 py-2.5 sm:p-3 sm:rounded-xl sm:bg-white sm:dark:bg-slate-900 sm:border sm:border-slate-200 sm:dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 sm:hover:border-emerald-500/70 transition-colors text-start flex items-center justify-between gap-2.5 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-900/60 flex items-center justify-center text-[11px] font-mono font-bold text-emerald-800 dark:text-emerald-300 shrink-0 tabular-nums">
+                          {fmtNum(book.bookNumber)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+                            {titleLocalized}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
+                            <span>
+                              #{fmtNum(book.startHadithNumber)}–{fmtNum(book.endHadithNumber)}
+                            </span>
+                            <span>·</span>
+                            <span>{fmtNum(book.totalHadiths)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isCached && (
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                            aria-label={ex.downloaded}
+                          />
+                        )}
+                        <ChevronRight className="w-4 h-4 text-slate-400 rtl:rotate-180 shrink-0" />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
-          </div>
-
-          {/* Search Books input */}
-          <div className="relative w-full">
-            <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`${ex.search} (${ex.tabBukhari})...`}
-              className="w-full min-h-[44px] ps-10 pe-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs md:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
-            />
-          </div>
-
-          {/* 97 Books Catalog Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {filteredBukhariBooks.map((book) => {
-              const isCached = cachedBookNumbers.includes(book.bookNumber);
-              const titleLocalized =
-                (language === 'bn' && book.titleBn) ||
-                (language === 'ur' && book.titleUr) ||
-                (language === 'hi' && book.titleHi) ||
-                (language === 'ar' && book.titleAr) ||
-                book.titleEn;
-
-              return (
-                <button
-                  key={book.bookNumber}
-                  type="button"
-                  onClick={() => {
-                    setJumpHadithTarget(undefined);
-                    setActiveBukhariBook(book);
-                  }}
-                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-600 transition-colors text-start flex flex-col justify-between group shadow-xs cursor-pointer"
-                >
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono">
-                        #{fmtNum(book.bookNumber)}
-                      </span>
-                      {isCached ? (
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{ex.downloaded}</span>
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-slate-500 font-mono">
-                          {fmtNum(book.totalHadiths)}
-                        </span>
-                      )}
-                    </div>
-
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-1.5 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
-                      {titleLocalized}
-                    </h4>
-
-                    <div
-                      dir="rtl"
-                      className="text-sm text-slate-600 dark:text-slate-400 font-amiri mt-1 text-end truncate"
-                    >
-                      {book.titleAr}
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-mono">
-                      #{fmtNum(book.startHadithNumber)}–#{fmtNum(book.endHadithNumber)}
-                    </span>
-                    <span className="flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400 font-semibold">
-                      <span>{ex.open}</span>
-                      <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          </section>
         </div>
       )}
 
-      {/* MODE 2: HADEETHENC ENCYCLOPEDIA */}
-      {tabMode === 'hadeethenc' && <HadeethEncPanel />}
-
-      {/* MODE 3: CURATED TOP SELECTIONS */}
+      {/* MODE 2: CURATED VERIFIED SELECTIONS */}
       {tabMode === 'curated' && (
         <div className="flex flex-col gap-3">
           {VERIFIED_HADITHS.map((hadith, idx) => {
@@ -405,7 +659,7 @@ export const HadithView: React.FC = () => {
                 key={hadith.id}
                 id={`hadith-card-${hadith.id}`}
                 data-scroll-anchor="true"
-                className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border shadow-sm flex flex-col justify-between transition-colors ${
+                className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border shadow-sm flex flex-col justify-between transition-colors ${
                   isPlayingThis
                     ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                     : 'border-slate-200 dark:border-slate-800'
@@ -415,7 +669,7 @@ export const HadithView: React.FC = () => {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                       <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        {hadith.grading}
+                        {localizeHadithGrade(hadith.grading, language)}
                       </span>
                       <span className="text-slate-400" aria-hidden="true">·</span>
                       <span className="text-slate-600 dark:text-slate-300 font-medium">
@@ -428,7 +682,7 @@ export const HadithView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleListenCuratedFrom(idx)}
-                          className={`min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                          className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                             isPlayingThis
                               ? 'bg-emerald-700 text-white'
                               : 'text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400'
@@ -442,7 +696,7 @@ export const HadithView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleToggleBookmark(hadith.id, 'hadith')}
-                        className={`min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                           isBookmarked ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                         }`}
                         title={isBookmarked ? t.bookmarked : t.bookmark}
@@ -453,30 +707,30 @@ export const HadithView: React.FC = () => {
                     </div>
                   </div>
 
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-1.5">
                     {chapter}
                   </h3>
 
                   <p
                     dir="rtl"
-                    className="mt-2.5 text-lg font-amiri text-slate-900 dark:text-slate-100 leading-relaxed line-clamp-2 text-end"
+                    className="mt-2 text-lg font-amiri text-slate-900 dark:text-slate-100 leading-relaxed line-clamp-2 text-end"
                   >
                     {hadith.arabicText}
                   </p>
 
-                  <p className="mt-2 text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                  <p className="mt-2 text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
                     {translation}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-500">
+                <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500 truncate">
                     {hadith.grader}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedCuratedHadith(hadith)}
-                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer min-h-[36px] px-2"
+                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer min-h-[32px] px-2 shrink-0"
                   >
                     {t.readFullHadith}
                   </button>
@@ -486,6 +740,9 @@ export const HadithView: React.FC = () => {
           })}
         </div>
       )}
+
+      {/* MODE 3: HADEETHENC ENCYCLOPEDIA */}
+      {tabMode === 'hadeethenc' && <HadeethEncPanel />}
 
       {/* MODE 4: BOOKMARKS */}
       {tabMode === 'bookmarks' && (
@@ -499,7 +756,7 @@ export const HadithView: React.FC = () => {
               {VERIFIED_HADITHS.filter((h) => bookmarks.includes(h.id)).map((hadith) => (
                 <article
                   key={hadith.id}
-                  className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between"
+                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -509,23 +766,23 @@ export const HadithView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleToggleBookmark(hadith.id, 'hadith')}
-                        className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center text-emerald-700 dark:text-emerald-400 rounded-lg cursor-pointer"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-emerald-700 dark:text-emerald-400 rounded-lg cursor-pointer"
                         aria-label={ex.remove}
                       >
                         <Bookmark className="w-4 h-4 fill-current" />
                       </button>
                     </div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-2">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-1.5">
                       {hadith.chapterTitle[language] || hadith.chapterTitle.en}
                     </h3>
-                    <p className="mt-2 text-xs md:text-sm text-slate-600 dark:text-slate-300">
+                    <p className="mt-1.5 text-xs md:text-sm text-slate-600 dark:text-slate-300">
                       {hadith.translations[language] || hadith.translations.en}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedCuratedHadith(hadith)}
-                    className="mt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400 self-end cursor-pointer min-h-[36px] px-2"
+                    className="mt-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 self-end cursor-pointer min-h-[32px] px-2"
                   >
                     {t.readFullHadith}
                   </button>
@@ -540,7 +797,7 @@ export const HadithView: React.FC = () => {
                   return (
                     <div
                       key={id}
-                      className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-white">
@@ -562,7 +819,7 @@ export const HadithView: React.FC = () => {
                                 setActiveBukhariBook(book);
                               }
                             }}
-                            className="min-h-[38px] px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
+                            className="min-h-[34px] px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
                           >
                             {ex.open}
                           </button>
@@ -570,7 +827,7 @@ export const HadithView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleToggleBookmark(id, isHadeethEnc ? 'hadeethenc' : 'hadith')}
-                          className="min-h-[38px] px-2.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold cursor-pointer"
+                          className="min-h-[34px] px-2.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold cursor-pointer"
                         >
                           {ex.remove}
                         </button>

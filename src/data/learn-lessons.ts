@@ -32,8 +32,18 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ',
     whatToSayTransliteration: 'As-salamu ‘alaykum wa rahmatullahi wa barakatuh',
+    whatToSayTransliterationByLang: {
+      bn: 'আস-সালামু আলাইকুম ওয়া রাহমাতুল্লাহি ওয়া বারাকাতুহ',
+      hi: 'अस-सलामु अलैकुम व रहमतुल्लाहि व बरकातुह',
+      ur: 'السلام علیکم ورحمۃ اللہ وبرکاتہ',
+    },
     responseArabic: 'وَعَلَيْكُمُ السَّلَامُ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ',
     responseTransliteration: 'Wa ‘alaykumus-salam wa rahmatullahi wa barakatuh',
+    responseTransliterationByLang: {
+      bn: 'ওয়া আলাইকুমুস-সালাম ওয়া রাহমাতুল্লাহি ওয়া বারাকাতুহ',
+      hi: 'व अलैकुमुस-सलाम व रहमतुल्लाहि व बरकातुह',
+      ur: 'وعلیکم السلام ورحمۃ اللہ وبرکاتہ',
+    },
     guidance: {
       en: 'Return a greeting with one equally good or better (Quran 4:86). Spreading Salam builds love and trust among believers (Sahih Muslim 54).',
       bn: 'সালামের উত্তর সমান বা তার চেয়ে উত্তমভাবে দিন (কুরআন ৪:৮৬)। সালামের প্রসার পরস্পরের মধ্যে ভালোবাসা বাড়ায় (সহীহ মুসলিম ৫৪)।',
@@ -66,6 +76,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'بَارَكَ اللَّهُ فِيكَ',
     whatToSayTransliteration: 'BarakAllahu fik (plus sincere Dua for them in their absence)',
+    whatToSayTransliterationByLang: {
+      bn: 'বারাকাল্লাহু ফীক (এবং তাঁর অগোচরে আন্তরিক দুআ)',
+      hi: 'बारकल्लाहु फ़ीक (और उनकी ग़ैर-मौजूदगी में दिल से दुआ)',
+      ur: 'بارک اللہ فیک (اور غائبانہ مخلصانہ دعا)',
+    },
     guidance: {
       en: 'Making Dua for a believer in their absence is accepted, and an angel replies: "And for you the same" (Sahih Muslim 2733).',
       bn: 'কারো অগোচরে তার জন্য কল্যাণের দুআ করলে ফেরেশতা আমীন বলেন এবং বলেন "তোমার জন্যও অনুরূপ হোক" (সহীহ মুসলিম ২৭৩৩)।',
@@ -98,6 +113,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'أَسْتَوْدِعُ اللَّهَ دِينَكَ وَأَمَانَتَكَ وَخَوَاتِيمَ عَمَلِكَ',
     whatToSayTransliteration: 'Astawdi‘ullaha dinaka wa amanataka wa khawatima ‘amalik.',
+    whatToSayTransliterationByLang: {
+      bn: 'আসতাউদিউল্লাহা দীনাকা ওয়া আমানাতাকা ওয়া খাওয়াতিমা আমালিক।',
+      hi: 'अस्तौदिउल्लाहा दीनका व अमानतका व ख़वातीमा अमलिक।',
+      ur: 'استودع اللہ دینک وامانتک وخواتیم عملک۔',
+    },
     guidance: {
       en: 'Entrust their religion, trusts, and final deeds to Allah. Saying "Fi Amanillah" (In Allah’s protection) is also a common permissible good wish.',
       bn: 'তাঁর দ্বীন, আমানত ও শেষ আমল আল্লাহর কাছে সোপর্দ করুন। "ফী আমানিল্লাহ" (আল্লাহর হেফাজতে) একটি সুন্দর অনুমোদিত অভিব্যক্তি।',
@@ -130,6 +150,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'فِي أَمَانِ اللَّهِ',
     whatToSayTransliteration: 'Fi amanillah (May you be in Allah’s protection)',
+    whatToSayTransliterationByLang: {
+      bn: 'ফী আমানিল্লাহ (আল্লাহর হেফাজতে থাকুন)',
+      hi: 'फ़ी अमानिल्लाह (अल्लाह की हिफ़ाज़त में रहें)',
+      ur: 'فی امان اللہ (اللہ کی حفاظت میں رہیں)',
+    },
     guidance: {
       en: 'A permissible and good expression wishing Allah’s protection. Note: Unlike Salam or specific Prophetic Duas, it is not claimed as a fixed ritual wording with a special numerical reward.',
       bn: 'এটি একটি সুন্দর ও অনুমোদিত অভিব্যক্তি যার অর্থ "আল্লাহর নিরাপত্তায় থাকুন।" তবে এটিকে কোনো বিশেষ নির্দিষ্ট সওয়াবের সুন্নাত বাক্য হিসেবে প্রচার করা উচিত নয়।',
@@ -161,8 +186,18 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'الْحَمْدُ لِلَّهِ ← يَرْحَمُكَ اللَّهُ',
     whatToSayTransliteration: 'Alhamdulillah -> YarhamukAllah',
+    whatToSayTransliterationByLang: {
+      bn: 'আলহামদুলিল্লাহ ← ইয়ারহামুকাল্লাহ',
+      hi: 'अलहम्दुलिल्लाह ← यरहमुकल्लाह',
+      ur: 'الحمد للہ ← یرحمک اللہ',
+    },
     responseArabic: 'يَهْدِيكُمُ اللَّهُ وَيُصْلِحُ بَالَكُمْ',
     responseTransliteration: 'Yahdikumullahu wa yuslihu balakum',
+    responseTransliterationByLang: {
+      bn: 'ইয়াহদিকুমুল্লাহু ওয়া ইউসলিহু বালাকুম',
+      hi: 'यहदिकुमुल्लाहु व युस्लिहु बालकुम',
+      ur: 'یہدیکم اللہ ویصلح بالکم',
+    },
     guidance: {
       en: 'Cover your mouth/nose and lower your voice. Only reply "YarhamukAllah" if the sneezer actually says "Alhamdulillah" (Sahih al-Bukhari 6224).',
       bn: 'হাঁচির সময় মুখ ঢেকে নিন ও শব্দ কমান। যে হাঁচি দিয়েছে সে "আলহামদুলিল্লাহ" বললেই কেবল "ইয়ারহামুকাল্লাহ" বলবেন (সহীহ বুখারী ৬২২৪)।',
@@ -195,6 +230,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'جَزَاكَ اللَّهُ خَيْرًا',
     whatToSayTransliteration: 'JazakAllahu khayran',
+    whatToSayTransliterationByLang: {
+      bn: 'জাযাকাল্লাহু খাইরান',
+      hi: 'जज़ाकल्लाहु ख़ैरन',
+      ur: 'جزاک اللہ خیراً',
+    },
     guidance: {
       en: '"May Allah reward you with goodness" is the highest praise and gratitude taught in Sunnah (Jami‘ at-Tirmidhi 2035). Ordinary "Thank you" / "Dhanyabad" is also fine alongside it.',
       bn: '"আল্লাহ আপনাকে উত্তম প্রতিদান দিন" — কৃতজ্ঞতা প্রকাশের সর্বোত্তম নববী বাক্য (তিরমিযী ২০৩৫)। সাধারণভাবে ধন্যবাদ জানানোও অনুমোদিত।',
@@ -227,6 +267,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'اللَّهُ أَكْبَرُ (صعوداً) · سُبْحَانَ اللَّهِ (نزولاً)',
     whatToSayTransliteration: 'Allahu Akbar (ascending) · SubhanAllah (descending)',
+    whatToSayTransliterationByLang: {
+      bn: 'আল্লাহু আকবার (ওঠার সময়) · সুবহানাল্লাহ (নামার সময়)',
+      hi: 'अल्लाहू अकबर (चढ़ते वक़्त) · सुब्हानअल्लाह (उतरते वक़्त)',
+      ur: 'اللہ اکبر (چڑھتے وقت) · سبحان اللہ (اترتے وقت)',
+    },
     guidance: {
       en: 'The companions narrated saying "Allahu Akbar" when going up high ground and "SubhanAllah" when going down (Sahih al-Bukhari 2993).',
       bn: 'সাহাবীগণ বর্ণনা করেন: উঁচুতে উঠলে "আল্লাহু আকবার" এবং নিচে নামলে "সুবহানাল্লাহ" বলতেন (সহীহ বুখারী ২৯৯৩)।',
@@ -349,6 +394,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ',
     whatToSayTransliteration: 'A‘udhu billahi minash-shaytanir-rajim',
+    whatToSayTransliterationByLang: {
+      bn: 'আউযু বিল্লাহি মিনাশ শাইতানির রাজীম',
+      hi: 'अऊज़ु बिल्लाहि मिनश-शैतानिर-रजीम',
+      ur: 'اعوذ باللہ من الشیطن الرجیم',
+    },
     guidance: {
       en: 'Seek refuge in Allah from Shaytan (Bukhari 6115), stay silent while angry, and change posture (sit if standing, lie down if sitting — Abu Dawud 4782).',
       bn: '"আউযু বিল্লাহি মিনাশ শাইতানির রাজীম" পড়ুন (বুখারী ৬১১৫), কথা বলা থামান, দাঁড়িয়ে থাকলে বসে পড়ুন বা বসে থাকলে শুয়ে পড়ুন (আবু দাউদ ৪৭৮২)।',
@@ -381,6 +431,11 @@ export const LEARN_LESSONS: LessonEntry[] = [
     },
     whatToSayArabic: 'رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
     whatToSayTransliteration: 'Rabbir-hamhuma kama rabbayani saghira',
+    whatToSayTransliterationByLang: {
+      bn: 'রাব্বির হামহুমা কামা রাব্বায়ানি সাগীরা',
+      hi: 'रब्बिर-हमहुमा कमा रब्बयानी सग़ीरा',
+      ur: 'رب ارحمہما کما ربیانی صغیرا',
+    },
     guidance: {
       en: 'Quran 17:23–24 forbids even a sigh of annoyance ("uff"), commands respectful speech, humility, and regular prayer for mercy upon them.',
       bn: 'সূরা আল-ইসরা ১৭:২৩–২৪ অনুযায়ী মা-বাবাকে "উহ" শব্দটিও বলা নিষেধ; বিনম্র ও সম্মানজনক ভাষায় কথা বলুন এবং তাঁদের জন্য নিয়মিত দুআ করুন।',
@@ -481,6 +536,43 @@ export const LEARN_LESSONS: LessonEntry[] = [
     sourceReference: 'Sahih al-Bukhari 444; Sahih Muslim 713a',
     sourceUrl: 'https://sunnah.com/bukhari:444',
     searchKeywords: ['mosque', 'masjid', 'etiquette', 'tahiyyatul', 'মসজিদ'],
+    lastReviewed: REVIEW_DATE,
+  },
+  {
+    id: 'lesson_zamzam_water_etiquette',
+    topicGroup: 'daily_manners',
+    classification: 'narrated_practice',
+    title: {
+      en: 'Drinking Zamzam Water (Etiquette & Narrated Supplication)',
+      bn: 'জমজমের পানি পান করার আদব ও বর্ণিত দুআ',
+      hi: 'ज़मज़म का पानी पीने का अदब व दुआ',
+      ur: 'آبِ زمزم پینے کے آداب اور دعا',
+      ar: 'آداب شرب ماء زمزم والدعاء المأثور عن ابن عباس',
+    },
+    situation: {
+      en: 'When drinking blessed Zamzam water.',
+      bn: 'বরকতময় জমজমের পানি পান করার সময়।',
+      hi: 'बरकत वाला ज़मज़म का पानी पीते समय।',
+      ur: 'متبرک آبِ زمزم پیتے وقت۔',
+      ar: 'عند شرب ماء زمزم المبارك.',
+    },
+    whatToSayArabic: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا وَاسِعًا، وَشِفَاءً مِنْ كُلِّ دَاءٍ',
+    whatToSayTransliteration: 'Allahumma inni as’aluka ‘ilman nafi‘a, wa rizqan wasi‘a, wa shifa’an min kulli da’.',
+    whatToSayTransliterationByLang: {
+      bn: 'আল্লাহুম্মা ইন্নি আসআলুকা ইলমান নাফিআ, ওয়া রিযকান ওয়াসিআ, ওয়া শিফাআন মিন কুল্লি দা।',
+      hi: 'अल्लाहुम्मा इन्नी असअलुका इल्मन नाफ़िआ, व रिज़्क़न वासिआ, व शिफ़ाअन मिन कुल्लि दा।',
+      ur: 'اللہم انی اسألک علماً نافعاً، ورزقاً واسعاً، وشفاءً من کل داء۔',
+    },
+    guidance: {
+      en: 'Start with Bismillah, drink in three breaths (outside the cup), and end with Alhamdulillah. Note on grading: The Prophet (ﷺ) said “The water of Zamzam is for whatever purpose it is drunk” (Ibn Majah 3062). The specific wording above is authentically practiced as a narrated supplication (athar) of Ibn ‘Abbas (Al-Mustadrak 1739), rather than a fixed Sahih marfu‘ hadith.',
+      bn: 'বিসমিল্লাহ বলে তিন শ্বাসে (পাত্রের বাইরে শ্বাস নিয়ে) পান করে শেষে আলহামদুলিল্লাহ বলুন। তাহকীক নোট: রাসূলুল্লাহ (সা.) বলেছেন “জমজমের পানি যে নিয়তে পান করা হয় তা সেজন্যই” (ইবনে মাজাহ ৩০৬২)। ওপরের নির্দিষ্ট দুআটি সরাসরি মারফু সহীহ হাদীস হিসেবে নয়, বরং সাহাবী ইবনে আব্বাস (রা.)-এর বর্ণিত আমল (আছার, মুস্তাদরাক ১৭৩৯) হিসেবে প্রসিদ্ধ।',
+      hi: 'बिस्मिल्लाह कहकर तीन साँसों में पिएँ और अलहम्दुलिल्लाह कहें। नोट: नबी (स.) ने फ़रमाया ज़मज़म जिस नीयत से पिया जाए उसी के लिए है (इब्न माजा 3062)। ऊपर की दुआ हज़रत इब्न अब्बास (रज़ि.) का मसनून अमल (मुस्तदरक 1739) है।',
+      ur: 'بسم اللہ پڑھ کر تین سانسوں میں پئیں اور آخر میں الحمد للہ کہیں۔ نوٹ: حدیث میں ہے کہ آبِ زمزم جس مقصد کے لیے پیا جائے اسی کے لیے ہے (ابن ماجہ 3062)۔ مذکورہ دعا حضرت ابن عباسؓ سے مروی عمل ہے (مستدرک 1739)۔',
+      ar: 'يُبدأ بالتسمية ويشرب ثلاثاً ثم يُحمد الله. ثبت حديث: «ماء زمزم لما شُرب له» (ابن ماجه 3062)، أما الدعاء المذكور فهو مأثور عن ابن عباس رضي الله عنهما (المستدرك 1739).',
+    },
+    sourceReference: 'Sunan Ibn Majah 3062; Al-Mustadrak 1739 (Ibn Abbas)',
+    sourceUrl: 'https://sunnah.com/ibnmajah:3062',
+    searchKeywords: ['zamzam', 'water', 'drinking', 'ibn abbas', 'জমজম', 'পানি', 'যমযম'],
     lastReviewed: REVIEW_DATE,
   },
 ];

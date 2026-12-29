@@ -141,6 +141,7 @@ export interface ExtraTranslations {
   themeDark: string;
   themeSystem: string;
   textSizeLabel: string;
+  textCompact: string;
   textNormal: string;
   textLarge: string;
   textXLarge: string;
@@ -337,6 +338,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     themeDark: 'Dark',
     themeSystem: 'System',
     textSizeLabel: 'App Text Size',
+    textCompact: 'Small',
     textNormal: 'Normal',
     textLarge: 'Large',
     textXLarge: 'Extra Large',
@@ -525,6 +527,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     themeDark: 'গাঢ়',
     themeSystem: 'সিস্টেম',
     textSizeLabel: 'অ্যাপের লেখার আকার',
+    textCompact: 'ছোট',
     textNormal: 'স্বাভাবিক',
     textLarge: 'বড়',
     textXLarge: 'আরও বড়',
@@ -713,6 +716,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     themeDark: 'गहरा',
     themeSystem: 'सिस्टम',
     textSizeLabel: 'टेक्स्ट आकार',
+    textCompact: 'छोटा',
     textNormal: 'सामान्य',
     textLarge: 'बड़ा',
     textXLarge: 'अतिरिक्त बड़ा',
@@ -901,6 +905,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     themeDark: 'تاریک',
     themeSystem: 'سسٹم',
     textSizeLabel: 'تحریر کا سائز',
+    textCompact: 'چھوٹا',
     textNormal: 'عام',
     textLarge: 'بڑا',
     textXLarge: 'بہت بڑا',
@@ -1089,6 +1094,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     themeDark: 'داكن',
     themeSystem: 'النظام',
     textSizeLabel: 'حجم النص',
+    textCompact: 'صغير',
     textNormal: 'عادي',
     textLarge: 'كبير',
     textXLarge: 'كبير جداً',

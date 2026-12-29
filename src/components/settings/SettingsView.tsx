@@ -366,9 +366,10 @@ export const SettingsView: React.FC = () => {
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
             {ex.textSizeLabel}
           </span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
             {(
               [
+                { id: 'compact', label: ex.textCompact },
                 { id: 'normal', label: ex.textNormal },
                 { id: 'large', label: ex.textLarge },
                 { id: 'xlarge', label: ex.textXLarge },
@@ -378,7 +379,7 @@ export const SettingsView: React.FC = () => {
                 key={s.id}
                 type="button"
                 onClick={() => updateAccessibilityPrefs({ textScale: s.id })}
-                className={`min-h-[42px] rounded-xl border text-xs font-semibold cursor-pointer ${
+                className={`min-h-[40px] px-1 rounded-xl border text-[11px] sm:text-xs font-semibold cursor-pointer truncate ${
                   accessibilityPrefs.textScale === s.id
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'

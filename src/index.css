@@ -74,6 +74,13 @@ html.high-contrast body {
     min-height: 44px;
     min-width: 44px;
   }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .font-amiri {

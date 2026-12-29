@@ -940,7 +940,7 @@ export const DUA_LIBRARY_PART1: DuaEntry[] = [
     translationVersion: TRANS_VER,
     verificationStatus: 'verified',
     audioProvenance: 'tts_translation_only',
-    searchKeywords: ['eating', 'food', 'bismillah', 'forgot', 'খাবার', 'খাওয়ার আগে'],
+    searchKeywords: ['eating', 'food', 'bismillah', 'forgot', 'খাবার', 'খাওয়ার আগে', 'ভাত', 'পানি', 'ওষুধ'],
     lastReviewed: REVIEW_DATE,
   },
   {

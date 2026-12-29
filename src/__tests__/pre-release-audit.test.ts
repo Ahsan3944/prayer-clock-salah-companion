@@ -20,14 +20,14 @@ import { DailyPrayerTimes, SupportedLanguage } from '../types';
 const LANGS: SupportedLanguage[] = ['en', 'bn', 'hi', 'ur', 'ar'];
 
 describe('Pre-release independent verification suite', () => {
-  it('verifies actual content counts (17 categories, 44 Duas, 15 lessons, 8 pending)', () => {
+  it('verifies actual content counts (17 categories, 55 Duas, 16 lessons, 8 pending)', () => {
     expect(DUA_CATEGORIES).toHaveLength(17);
-    expect(DUA_LIBRARY).toHaveLength(44);
-    expect(LEARN_LESSONS).toHaveLength(15);
+    expect(DUA_LIBRARY).toHaveLength(55);
+    expect(LEARN_LESSONS).toHaveLength(16);
     expect(PENDING_REVIEW_MANIFEST).toHaveLength(8);
   });
 
-  it('confirms zero missing or English-fallback strings across all 44 Duas and 15 lessons', () => {
+  it('confirms zero missing or English-fallback strings across all 55 Duas and 16 lessons', () => {
     for (const dua of DUA_LIBRARY) {
       for (const field of ['title', 'translations', 'meaning', 'whenToRecite'] as const) {
         const obj = dua[field];

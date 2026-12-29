@@ -88,6 +88,10 @@ export interface DuaUiStrings {
   displaySettings: string;
   filtersLabel: string;
   resetDoneLabel: string;
+  gradeAll: string;
+  verifiedBadge: string;
+  allClasses: string;
+  clearFilters: string;
 }
 
 export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
@@ -177,6 +181,10 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     displaySettings: 'Reading Options',
     filtersLabel: 'Filter',
     resetDoneLabel: 'Counter reset',
+    gradeAll: 'All Grades',
+    verifiedBadge: 'Verified',
+    allClasses: 'All Types',
+    clearFilters: 'Clear Filters',
   },
   bn: {
     tabDuas: 'দুআ',
@@ -264,6 +272,10 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     displaySettings: 'পড়ার সেটিংস',
     filtersLabel: 'ফিল্টার',
     resetDoneLabel: 'গণনা রিসেট হয়েছে',
+    gradeAll: 'সব মান',
+    verifiedBadge: 'যাচাইকৃত',
+    allClasses: 'সব ধরন',
+    clearFilters: 'ফিল্টার মুছুন',
   },
   hi: {
     tabDuas: 'दुआएं',
@@ -351,6 +363,10 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     displaySettings: 'पठन विकल्प',
     filtersLabel: 'फ़िल्टर',
     resetDoneLabel: 'गिनती रीसेट हुई',
+    gradeAll: 'सभी दर्जे',
+    verifiedBadge: 'सत्यापित',
+    allClasses: 'सभी प्रकार',
+    clearFilters: 'फ़िल्टर हटाएँ',
   },
   ur: {
     tabDuas: 'دعائیں',
@@ -438,6 +454,10 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     displaySettings: 'مطالعہ اختیارات',
     filtersLabel: 'فلٹر',
     resetDoneLabel: 'کاؤنٹر ری سیٹ ہو گیا',
+    gradeAll: 'تمام درجات',
+    verifiedBadge: 'تصدیق شدہ',
+    allClasses: 'تمام اقسام',
+    clearFilters: 'فلٹر ہٹائیں',
   },
   ar: {
     tabDuas: 'الأدعية',
@@ -525,6 +545,10 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     displaySettings: 'خيارات القراءة',
     filtersLabel: 'تصفية',
     resetDoneLabel: 'تم تصفير العداد',
+    gradeAll: 'كل الدرجات',
+    verifiedBadge: 'موثّق',
+    allClasses: 'كل الأنواع',
+    clearFilters: 'مسح الفلاتر',
   },
 };
 

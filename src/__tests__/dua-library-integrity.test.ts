@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DUA_CATEGORIES } from '../data/dua-categories';
+import { DUA_CATEGORIES, DUA_CATEGORY_SECTIONS } from '../data/dua-categories';
 import { DUA_LIBRARY, getCategoryCountMap, getDuaById } from '../data/dua-library';
 import { LEARN_LESSONS } from '../data/learn-lessons';
+import { ADHAN_IQAMAH_AUDIO_TRACKS, ADHAN_PHRASES, ADHAN_UI_STRINGS, IQAMAH_PHRASES } from '../data/adhan-iqamah-data';
 import { PENDING_REVIEW_MANIFEST } from '../data/pending-review-manifest';
 import { VERIFIED_DUAS } from '../data/verified-content';
 import { DUA_UI_STRINGS } from '../localization/dua-strings';
@@ -162,5 +163,83 @@ describe('Dua Library Content Integrity & Schema Audit', () => {
       expect(Object.keys(TRANSLATIONS[lang]).sort(), `TRANSLATIONS.${lang}`).toEqual(enMainKeys);
       expect(Object.keys(EXTRA_TRANSLATIONS[lang]).sort(), `EXTRA_TRANSLATIONS.${lang}`).toEqual(enExtraKeys);
     }
+  });
+
+  it('provides localized phonetic pronunciation on the sneeze etiquette lesson in bn, hi, and ur', () => {
+    const sneeze = LEARN_LESSONS.find((l) => l.id === 'lesson_sneezing_etiquette');
+    expect(sneeze).toBeDefined();
+    expect(sneeze?.whatToSayTransliterationByLang?.bn).toContain('আলহামদুলিল্লাহ');
+    expect(sneeze?.whatToSayTransliterationByLang?.bn).toContain('ইয়ারহামুকাল্লাহ');
+    expect(sneeze?.responseTransliterationByLang?.bn).toContain('ইয়াহদিকুমুল্লাহু');
+    expect(sneeze?.whatToSayTransliterationByLang?.hi).toBeTruthy();
+    expect(sneeze?.whatToSayTransliterationByLang?.ur).toBeTruthy();
+  });
+
+  it('validates Adhan & Iqamah audio tracks (HTTPS archive.org MP3) and 5-language parity', () => {
+    expect(ADHAN_IQAMAH_AUDIO_TRACKS.length).toBeGreaterThanOrEqual(4);
+    expect(ADHAN_IQAMAH_AUDIO_TRACKS.some((t) => t.type === 'adhan')).toBe(true);
+    expect(ADHAN_IQAMAH_AUDIO_TRACKS.some((t) => t.type === 'fajr_adhan')).toBe(true);
+    expect(ADHAN_IQAMAH_AUDIO_TRACKS.some((t) => t.type === 'iqamah')).toBe(true);
+
+    for (const track of ADHAN_IQAMAH_AUDIO_TRACKS) {
+      expect(track.url).toMatch(/^https:\/\/archive\.org\/download\/.+\.mp3$/);
+      for (const lang of LANGS) {
+        expect(track.label[lang]?.trim().length, `${track.id} label.${lang}`).toBeGreaterThan(0);
+        expect(track.reciter[lang]?.trim().length, `${track.id} reciter.${lang}`).toBeGreaterThan(0);
+      }
+    }
+
+    for (const phrase of [...ADHAN_PHRASES, ...IQAMAH_PHRASES]) {
+      expect(phrase.arabic.trim().length, phrase.id).toBeGreaterThan(2);
+      for (const lang of LANGS) {
+        expect(phrase.repeatLabel[lang]?.trim().length, `${phrase.id} repeat.${lang}`).toBeGreaterThan(0);
+        expect(phrase.pronunciation[lang]?.trim().length, `${phrase.id} pron.${lang}`).toBeGreaterThan(0);
+        expect(phrase.meaning[lang]?.trim().length, `${phrase.id} meaning.${lang}`).toBeGreaterThan(0);
+      }
+    }
+
+    const enAdhanKeys = Object.keys(ADHAN_UI_STRINGS.en).sort();
+    for (const lang of LANGS) {
+      expect(Object.keys(ADHAN_UI_STRINGS[lang]).sort(), `ADHAN_UI_STRINGS.${lang}`).toEqual(enAdhanKeys);
+    }
+  });
+
+  it('includes the newly added verified daily/post-Salah Duas and Zamzam lesson', () => {
+    const newDuaIds = [
+      'dua_wearing_new_garment',
+      'dua_drinking_water_etiquette',
+      'dua_post_salah_ayatul_kursi',
+      'dua_anger_seeking_refuge',
+    ];
+    for (const id of newDuaIds) {
+      expect(getDuaById(id), id).toBeDefined();
+    }
+    const zamzam = LEARN_LESSONS.find((l) => l.id === 'lesson_zamzam_water_etiquette');
+    expect(zamzam).toBeDefined();
+    expect(zamzam?.classification).toBe('narrated_practice');
+  });
+
+  it('groups all 17 categories into structured sections with zero duplicates and full 5-language labels', () => {
+    const allGrouped = DUA_CATEGORY_SECTIONS.flatMap((s) => s.categoryIds);
+    expect(new Set(allGrouped).size).toBe(allGrouped.length);
+    expect(new Set(allGrouped)).toEqual(new Set(DUA_CATEGORIES.map((c) => c.id)));
+    for (const sec of DUA_CATEGORY_SECTIONS) {
+      for (const lang of LANGS) {
+        expect(sec.title[lang]?.trim().length, `${sec.id} title.${lang}`).toBeGreaterThan(0);
+        expect(sec.subtitle[lang]?.trim().length, `${sec.id} subtitle.${lang}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('supports filtering Duas by verification grade and Lessons by classification', () => {
+    const quranDuas = searchDuas(DUA_LIBRARY, { grade: 'Quran' });
+    expect(quranDuas.length).toBeGreaterThan(0);
+    expect(quranDuas.every((d) => d.grade === 'Quran')).toBe(true);
+    expect(quranDuas.some((d) => d.id === 'dua_post_salah_ayatul_kursi')).toBe(true);
+
+    const narratedLessons = searchLessons(LEARN_LESSONS, '', 'all', 'narrated_practice');
+    expect(narratedLessons.length).toBeGreaterThan(0);
+    expect(narratedLessons.every((l) => l.classification === 'narrated_practice')).toBe(true);
+    expect(narratedLessons.some((l) => l.id === 'lesson_zamzam_water_etiquette')).toBe(true);
   });
 });

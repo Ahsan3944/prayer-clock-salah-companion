@@ -27,6 +27,7 @@ import {
   getNowInTimezone,
   getTodayPrayerTimes,
 } from '../services/prayer-service';
+import { getLocalDateKey } from '../services/bengali-calendar';
 import {
   clearCache,
   clearContentDownloads,
@@ -258,6 +259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const scheduleReqIdRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastLoadedDateKeyRef = useRef<string>('');
 
   const isRTL = language === 'ar' || language === 'ur';
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
@@ -321,7 +323,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     applyTheme(accessibilityPrefs.theme);
 
-    const scaleMap = { normal: '1', large: '1.08', xlarge: '1.16' };
+    const scaleMap: Record<AccessibilityPreferences['textScale'], string> = {
+      compact: '0.9',
+      normal: '1',
+      large: '1.08',
+      xlarge: '1.16',
+    };
     root.style.setProperty('--font-scale', scaleMap[accessibilityPrefs.textScale] || '1');
     root.classList.toggle('easy-mode', accessibilityPrefs.easyMode);
     root.classList.toggle('high-contrast', accessibilityPrefs.highContrast);
@@ -415,6 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (reqId !== scheduleReqIdRef.current) return;
         setTodayPrayerTimes(schedule);
         const nowInLoc = getNowInTimezone(targetLoc.timezone);
+        lastLoadedDateKeyRef.current = getLocalDateKey(nowInLoc);
         setCurrentPrayerStatus(computeCurrentPrayerStatus(schedule, nowInLoc));
       } catch (e) {
         if (reqId === scheduleReqIdRef.current) {
@@ -424,6 +432,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [language]
   );
+
+  // Automatic midnight & tab-resume date rollover (keeps English, Bengali, Hijri dates & schedule live)
+  useEffect(() => {
+    const checkRollover = () => {
+      const nowInLoc = getNowInTimezone(activeLocation.timezone);
+      const key = getLocalDateKey(nowInLoc);
+      if (lastLoadedDateKeyRef.current && lastLoadedDateKeyRef.current !== key) {
+        void loadSchedule(activeLocation, prayerSettings, false);
+      }
+    };
+    const interval = setInterval(checkRollover, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkRollover();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeLocation, prayerSettings, loadSchedule]);
 
   useEffect(() => {
     loadSchedule(activeLocation, prayerSettings, false);

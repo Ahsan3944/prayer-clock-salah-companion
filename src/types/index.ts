@@ -8,7 +8,7 @@ export type TimeFormat = '12h' | '24h';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export type TextScale = 'normal' | 'large' | 'xlarge';
+export type TextScale = 'compact' | 'normal' | 'large' | 'xlarge';
 
 export type PrimaryTab = 'home' | 'quran' | 'hadith' | 'dua' | 'more';
 
@@ -321,8 +321,10 @@ export interface LessonEntry {
   situation: Record<SupportedLanguage, string>;
   whatToSayArabic?: string;
   whatToSayTransliteration?: string;
+  whatToSayTransliterationByLang?: Partial<Record<SupportedLanguage, string>>;
   responseArabic?: string;
   responseTransliteration?: string;
+  responseTransliterationByLang?: Partial<Record<SupportedLanguage, string>>;
   guidance: Record<SupportedLanguage, string>;
   sourceReference: string;
   sourceUrl?: string;

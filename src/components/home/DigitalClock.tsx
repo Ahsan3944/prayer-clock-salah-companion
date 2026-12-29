@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { localizeDigits } from '../../services/prayer-service';
 import { getHijriDisclaimer } from '../../services/hijri-calendar';
+import { getBengaliDate } from '../../services/bengali-calendar';
 
 export const DigitalClock: React.FC = () => {
   const { currentTime, prayerSettings, todayPrayerTimes, language, accessibilityPrefs } = useApp();
@@ -46,8 +47,11 @@ export const DigitalClock: React.FC = () => {
     ? `${localizeDigits(todayPrayerTimes.hijriDate.day, language, useLocalDigits)} ${todayPrayerTimes.hijriDate.monthNameLocalized} ${localizeDigits(todayPrayerTimes.hijriDate.year, language, useLocalDigits)} ${todayPrayerTimes.hijriDate.designation}`
     : '';
 
+  const bengaliDate = getBengaliDate(currentTime, language, useLocalDigits);
+
   return (
-    <div className="flex flex-col items-center justify-center text-center py-1 sm:py-2.5">
+    <div className="flex flex-col items-center justify-center text-center py-1 sm:py-2">
+      {/* Live Gregorian + Hijri Date */}
       <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium leading-tight">
         <span>{gregorianDateStr}</span>
         {hijriStr && (
@@ -61,6 +65,11 @@ export const DigitalClock: React.FC = () => {
             </span>
           </>
         )}
+      </div>
+
+      {/* Subtle Bengali (Bangabda) Calendar Line — auto-updates live with currentTime */}
+      <div className="text-[10.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-tight mt-0.5 tabular-nums">
+        {bengaliDate.formatted}
       </div>
 
       {/* aria-live="off" prevents 1-second screen-reader announcements */}

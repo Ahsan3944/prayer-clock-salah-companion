@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowLeft,
   BookOpen,
+  BookOpenText,
+  Bookmark,
   Check,
   Download,
   ExternalLink,
@@ -36,6 +38,7 @@ import { resolveQuranEncAyahUrl } from '../../services/content/hadith-references
 import {
   formatJuzLabel,
   formatLastListeningLabel,
+  formatQuranContinueRef,
   formatSurahName,
   formatTranslationEditionLabel,
 } from '../../services/content/display-labels';
@@ -63,6 +66,12 @@ import { getAudioStrings } from '../../localization/audio-strings';
 import { JuzDropdown, LanguageDropdown, SurahDropdown } from './QuranDropdowns';
 import { RecitationGlowOverlay } from './RecitationGlowOverlay';
 import { ReaderSettingsSheet } from './ReaderSettingsSheet';
+import { QuranPaperReader } from './QuranPaperReader';
+import {
+  QURAN_PAPER_STRINGS,
+  QuranPaperMarker,
+  getQuranPaperMarker,
+} from '../../services/navigation/paper-marker';
 import { useRecitationSync } from '../../hooks/useRecitationSync';
 import {
   captureWindowScroll,
@@ -116,6 +125,40 @@ export const QuranView: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [paperModeOpen, setPaperModeOpen] = useState(false);
+  const [paperTarget, setPaperTarget] = useState<{ surah: number; ayah: number }>({
+    surah: 1,
+    ayah: 1,
+  });
+  const [paperMarker, setPaperMarker] = useState<QuranPaperMarker | null>(() =>
+    getQuranPaperMarker()
+  );
+  const paperStrings = QURAN_PAPER_STRINGS[language] || QURAN_PAPER_STRINGS.en;
+
+  const openPaperMode = useCallback(
+    (surahNum?: number, ayahNum?: number) => {
+      const markerNow = getQuranPaperMarker();
+      setPaperMarker(markerNow);
+      const last = getLastListeningState();
+      const targetS =
+        surahNum && surahNum >= 1 && surahNum <= 114
+          ? surahNum
+          : markerNow?.surah || last?.sura || 1;
+      const targetA =
+        ayahNum && ayahNum >= 1
+          ? ayahNum
+          : surahNum && markerNow?.surah === surahNum
+          ? markerNow.ayah
+          : !surahNum && markerNow
+          ? markerNow.ayah
+          : last?.sura === targetS && last.aya
+          ? last.aya
+          : 1;
+      setPaperTarget({ surah: targetS, ayah: targetA });
+      setPaperModeOpen(true);
+    },
+    []
+  );
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAutoScrolledAyahRef = useRef<string | null>(null);
@@ -627,6 +670,38 @@ export const QuranView: React.FC = () => {
   };
 
   // --- READER VIEW ---
+  const paperReaderOverlay = paperModeOpen ? (
+    <QuranPaperReader
+      initialSurah={paperTarget.surah}
+      initialAyah={paperTarget.ayah}
+      translationKey={contentPrefs.quranTranslationKey}
+      reciterId={contentPrefs.selectedReciter}
+      autoNext={contentPrefs.autoNext ?? true}
+      autoNextSurah={contentPrefs.autoNextSurah ?? true}
+      language={language}
+      useLocalDigits={useLocalDigits}
+      isDarkTheme={
+        typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      }
+      onMarkerChange={setPaperMarker}
+      onReciterChange={(nextReciterId) => updateContentPrefs({ selectedReciter: nextReciterId })}
+      onClose={(lastSurah, lastAyah) => {
+        setPaperModeOpen(false);
+        setPaperMarker(getQuranPaperMarker());
+        if (selectedSurah && selectedSurah !== lastSurah) {
+          setPendingScrollAyah(lastAyah);
+          setSelectedSurah(lastSurah);
+          navigate('quran', `${lastSurah}:${lastAyah}`);
+        }
+      }}
+      onGoHome={() => {
+        setPaperModeOpen(false);
+        setPaperMarker(getQuranPaperMarker());
+        navigate('home');
+      }}
+    />
+  ) : null;
+
   if (selectedSurah) {
     const meta = getSurahMeta(selectedSurah);
     const cacheId = `${contentPrefs.quranTranslationKey}_${selectedSurah}`;
@@ -655,7 +730,8 @@ export const QuranView: React.FC = () => {
       >
         {/* Compact Collapsible 2-Row Mobile-First Reader Toolbar (~92–100px target) */}
         <div
-          className="sticky top-14 z-20 rounded-2xl bg-white/96 dark:bg-slate-900/96 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-xs px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5 transition-all"
+          data-reader-toolbar
+          className="sticky top-12 sm:top-14 z-20 rounded-2xl bg-white/96 dark:bg-slate-900/96 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-xs px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5 transition-all"
           onClick={(e) => {
             if (toolbarCollapsed && (e.target as HTMLElement).tagName !== 'BUTTON') {
               setToolbarCollapsed(false);
@@ -736,7 +812,7 @@ export const QuranView: React.FC = () => {
                         : 1
                     )
                   }
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {isThisSurahPlaying ? (
                     <Pause className="w-3.5 h-3.5" />
@@ -744,6 +820,17 @@ export const QuranView: React.FC = () => {
                     <Play className="w-3.5 h-3.5" />
                   )}
                   <span>{isThisSurahPlaying ? aStr.pauseBtn : aStr.listenBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openPaperMode(selectedSurah)}
+                  title={paperStrings.entryLabel}
+                  aria-label={paperStrings.entryLabel}
+                  className="min-h-[38px] inline-flex items-center gap-1 px-2.5 rounded-xl bg-amber-50 dark:bg-emerald-950/60 hover:bg-amber-100/80 dark:hover:bg-emerald-900/70 border border-amber-200/90 dark:border-emerald-700/70 text-amber-950 dark:text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <BookOpenText className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{paperStrings.entryLabel}</span>
                 </button>
               </div>
 
@@ -1113,6 +1200,7 @@ export const QuranView: React.FC = () => {
           canReturnToPlaying={Boolean(playerSnap?.track?.sura && playerSnap?.track?.aya)}
           onNotify={notify}
         />
+        {paperReaderOverlay}
       </div>
     );
   }
@@ -1137,46 +1225,75 @@ export const QuranView: React.FC = () => {
             {ex.quranSubtitle} · {ex.quranAttribution}
           </p>
         </div>
-        <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5 self-start">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setListMode('surah')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-              listMode === 'surah'
-                ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
+            onClick={() => openPaperMode()}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer whitespace-nowrap transition-colors"
           >
-            {ex.surahs} (114)
+            <BookOpenText className="w-3.5 h-3.5 shrink-0" />
+            <span>{paperStrings.entryLabel}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setListMode('juz')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-              listMode === 'juz'
-                ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {ex.juzList} (30)
-          </button>
+
+          <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5">
+            <button
+              type="button"
+              onClick={() => setListMode('surah')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                listMode === 'surah'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {ex.surahs} (114)
+            </button>
+            <button
+              type="button"
+              onClick={() => setListMode('juz')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                listMode === 'juz'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {ex.juzList} (30)
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Continue Listening shortcut (never auto-plays after refresh) */}
-      {lastListening && lastListening.sura && lastListening.aya && (
-        <button
-          type="button"
-          onClick={() => {
-            setPendingScrollAyah(lastListening.aya || 1);
-            setSelectedSurah(lastListening.sura!);
-            navigate('quran', `${lastListening.sura}:${lastListening.aya}`);
-          }}
-          className="self-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
-        >
-          <Play className="w-3.5 h-3.5" />
-          <span>{formatLastListeningLabel(lastListening, language, useLocalDigits)}</span>
-        </button>
+      {/* Quick Resume Shortcuts: Reading Marker + Continue Listening (never auto-plays after refresh) */}
+      {(paperMarker || (lastListening && lastListening.sura && lastListening.aya)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {paperMarker && (
+            <button
+              type="button"
+              onClick={() => openPaperMode(paperMarker.surah, paperMarker.ayah)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/90 dark:border-amber-800/60 text-xs font-semibold text-amber-950 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-950/55 cursor-pointer"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" fill="currentColor" />
+              <span>
+                {paperStrings.markerBadge}:{' '}
+                {formatQuranContinueRef(paperMarker.surah, paperMarker.ayah, language, useLocalDigits)}
+              </span>
+            </button>
+          )}
+
+          {lastListening && lastListening.sura && lastListening.aya && (
+            <button
+              type="button"
+              onClick={() => {
+                setPendingScrollAyah(lastListening.aya || 1);
+                setSelectedSurah(lastListening.sura!);
+                navigate('quran', `${lastListening.sura}:${lastListening.aya}`);
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>{formatLastListeningLabel(lastListening, language, useLocalDigits)}</span>
+            </button>
+          )}
+        </div>
       )}
 
       {listMode === 'surah' && (
@@ -1252,6 +1369,7 @@ export const QuranView: React.FC = () => {
           })}
         </div>
       )}
+      {paperReaderOverlay}
     </div>
   );
 };

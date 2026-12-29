@@ -178,8 +178,23 @@ describe('Release Stabilization — Human-Readable Labels & Localization', () =>
   });
 
   it('preserves exact Dua, Learn, and pending review counts', () => {
-    expect(DUA_LIBRARY.length).toBe(44);
-    expect(LEARN_LESSONS.length).toBe(15);
+    expect(DUA_LIBRARY.length).toBe(55);
+    expect(LEARN_LESSONS.length).toBe(16);
     expect(PENDING_REVIEW_MANIFEST.length).toBe(8);
+  });
+
+  it('keeps HadithView compact with collapsible offline/jump controls, featured Hadiths, and Essential/97 switch', () => {
+    const hadithSource = readFileSync(
+      path.resolve('src/components/hadith/HadithView.tsx'),
+      'utf-8'
+    );
+    expect(hadithSource).toContain('sticky top-12 sm:top-14');
+    expect(hadithSource).toContain('grid-cols-4');
+    expect(hadithSource).toContain('offlineOpen');
+    expect(hadithSource).toContain('jumpOpen');
+    expect(hadithSource).toContain('featuredHadiths');
+    expect(hadithSource).toContain('ESSENTIAL_WORSHIP_BOOKS.length');
+    expect(hadithSource).not.toContain('{ex.download} (17)');
+    expect(hadithSource).not.toContain('<span>{ex.downloaded}</span>');
   });
 });
