@@ -130,11 +130,11 @@ export const ReaderSettingsSheet: React.FC<ReaderSettingsSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={aStr.readerSettingsTitle}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs animate-backdrop-in"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[86dvh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[86dvh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden animate-sheet-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

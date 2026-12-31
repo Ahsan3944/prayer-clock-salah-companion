@@ -60,7 +60,8 @@ export const AdhanIqamahCard: React.FC = () => {
 
     return () => {
       el.pause();
-      el.src = '';
+      el.removeAttribute('src');
+      el.load();
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('loadedmetadata', onDur);
       el.removeEventListener('play', onPlay);

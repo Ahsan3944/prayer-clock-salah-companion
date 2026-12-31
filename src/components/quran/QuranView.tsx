@@ -53,6 +53,7 @@ import {
   SupportedLanguage,
 } from '../../types';
 import { ErrorState } from '../common/ErrorState';
+import { DeferredReveal, QuranAyahsSkeleton } from '../common/Skeletons';
 import { ApiClientError } from '../../services/api/api-client';
 import { ContentActionMenu } from '../common/ContentActionMenu';
 import {
@@ -87,6 +88,8 @@ export const QuranView: React.FC = () => {
     updateContentPrefs,
     resetContentPrefs,
     accessibilityPrefs,
+    resolvedTheme,
+    updateAccessibilityPrefs,
     bookmarks,
     handleToggleBookmark,
     recordReadingHistory,
@@ -676,13 +679,14 @@ export const QuranView: React.FC = () => {
       initialAyah={paperTarget.ayah}
       translationKey={contentPrefs.quranTranslationKey}
       reciterId={contentPrefs.selectedReciter}
+      highlightLevel={highlightLevel}
       autoNext={contentPrefs.autoNext ?? true}
       autoNextSurah={contentPrefs.autoNextSurah ?? true}
       language={language}
       useLocalDigits={useLocalDigits}
-      isDarkTheme={
-        typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-      }
+      isDarkTheme={resolvedTheme === 'dark'}
+      resolvedTheme={resolvedTheme}
+      onThemeChange={(mode) => updateAccessibilityPrefs({ theme: mode })}
       onMarkerChange={setPaperMarker}
       onReciterChange={(nextReciterId) => updateContentPrefs({ selectedReciter: nextReciterId })}
       onClose={(lastSurah, lastAyah) => {
@@ -906,11 +910,11 @@ export const QuranView: React.FC = () => {
         </div>
 
         {/* Ayahs List */}
-        {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            {ex.loading}
-          </div>
-        ) : errorKind ? (
+        {loading && (!surahData || surahData.sura !== selectedSurah) ? (
+          <DeferredReveal delayMs={100}>
+            <QuranAyahsSkeleton count={3} />
+          </DeferredReveal>
+        ) : errorKind && (!surahData || surahData.sura !== selectedSurah) ? (
           <ErrorState
             kind={errorKind}
             language={language}
@@ -921,7 +925,7 @@ export const QuranView: React.FC = () => {
             }}
           />
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className={`flex flex-col gap-3 animate-data-reveal transition-opacity duration-200 ${loading ? 'opacity-65 pointer-events-none' : 'opacity-100'}`}>
             {surahData?.ayahs.map((ayah) => {
               const bookmarkId = `quran_${ayah.sura}_${ayah.aya}`;
               const isBookmarked = bookmarks.includes(bookmarkId);

@@ -303,7 +303,8 @@ describe('Multilingual Consistency & Legacy Migration', () => {
     expect(strip).toContain('Clock');
 
     const home = readSrc('src/components/home/HomeView.tsx');
-    expect(home).toContain('grid-cols-4');
+    expect(home).toContain('grid-cols-2');
+    expect(home).toContain('lg:grid-cols-12');
     expect(home).not.toContain("paddingBottom: 'calc(4.75rem");
   });
 });

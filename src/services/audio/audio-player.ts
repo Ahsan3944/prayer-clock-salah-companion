@@ -7,6 +7,24 @@ import {
 import { getAudioPosition, saveAudioPosition } from '../storage';
 import { getSurahMeta } from '../../data/surahs-meta';
 
+/**
+ * Formats seconds as m:ss or h:mm:ss (for long Surahs like Al-Baqarah ~3:19:17).
+ * Returns '--:--' when `showPlaceholder` is true and the value is missing/invalid.
+ */
+export function formatPlaybackTime(sec: number, showPlaceholder = false): string {
+  if (!Number.isFinite(sec) || sec < 0 || (showPlaceholder && sec === 0)) {
+    return showPlaceholder ? '--:--' : '0:00';
+  }
+  const total = Math.floor(sec);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
 export interface LastListeningState {
   trackId: string;
   title: string;
@@ -125,6 +143,9 @@ class SingleAudioController {
   private lastSaveTime = 0;
   private generationId = 0; // Prevents stale callbacks & duplicate playback
   private advancingSurahLock = false;
+  /** Non-null while waiting for an explicit initial startSeekSec to land on the media element */
+  private pendingStartSeekSec: number | null = null;
+  private pendingSeekTimer: ReturnType<typeof setTimeout> | null = null;
 
   private state: AudioPlayerSnapshot = {
     track: null,
@@ -181,6 +202,37 @@ class SingleAudioController {
 
   getMediaElement(): HTMLAudioElement | null {
     return this.audio;
+  }
+
+  /**
+   * True while an explicit user play/seek anchor (e.g. start at Al-Baqarah 2:6 / 87.4s)
+   * is still waiting for metadata/seeked on the media element. Prevents sync loops
+   * from misreading currentTime=0 as Ayah 2:1 and jumping the reader back!
+   */
+  isSeekPending(): boolean {
+    return this.pendingStartSeekSec !== null;
+  }
+
+  getPendingSeekSec(): number | null {
+    return this.pendingStartSeekSec;
+  }
+
+  private clearPendingSeek() {
+    this.pendingStartSeekSec = null;
+    if (this.pendingSeekTimer) {
+      clearTimeout(this.pendingSeekTimer);
+      this.pendingSeekTimer = null;
+    }
+  }
+
+  private setPendingSeek(targetSec: number) {
+    this.clearPendingSeek();
+    this.pendingStartSeekSec = targetSec;
+    // Safety release so UI can never lock forever if a stream lacks range headers
+    this.pendingSeekTimer = setTimeout(() => {
+      this.pendingStartSeekSec = null;
+      this.pendingSeekTimer = null;
+    }, 6500);
   }
 
   private clearTtsTimers() {
@@ -246,6 +298,36 @@ class SingleAudioController {
       this.audio = new Audio();
       this.audio.preload = 'auto';
 
+      const syncDuration = () => {
+        if (!this.audio || !this.state.track || this.state.track.kind === 'tts_reading') return;
+        const d = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 0;
+        if (d !== this.state.duration) {
+          this.state.duration = d;
+          this.emit();
+        }
+      };
+
+      this.audio.addEventListener('loadedmetadata', syncDuration);
+      this.audio.addEventListener('durationchange', syncDuration);
+
+      this.audio.addEventListener('seeked', () => {
+        if (!this.audio || !this.state.track || this.state.track.kind === 'tts_reading') return;
+        if (
+          this.pendingStartSeekSec !== null &&
+          Math.abs(this.audio.currentTime - this.pendingStartSeekSec) <= 2.5
+        ) {
+          this.clearPendingSeek();
+        }
+        if (this.pendingStartSeekSec === null) {
+          this.state.currentTime = this.audio.currentTime || 0;
+        }
+        this.state.duration =
+          Number.isFinite(this.audio.duration) && this.audio.duration > 0
+            ? this.audio.duration
+            : this.state.duration;
+        this.emit();
+      });
+
       this.audio.addEventListener('loadstart', () => {
         if (!this.state.track || this.state.track.kind === 'tts_reading') return;
         this.state.isLoading = true;
@@ -260,7 +342,21 @@ class SingleAudioController {
       });
 
       this.audio.addEventListener('playing', () => {
-        if (!this.state.track || this.state.track.kind === 'tts_reading') return;
+        if (!this.state.track || this.state.track.kind === 'tts_reading') {
+          this.audio?.pause();
+          return;
+        }
+        if (this.pendingStartSeekSec !== null && this.audio) {
+          if (Math.abs(this.audio.currentTime - this.pendingStartSeekSec) <= 2.5) {
+            this.clearPendingSeek();
+          } else {
+            try {
+              this.audio.currentTime = this.pendingStartSeekSec;
+            } catch {
+              // ignore until seek settles
+            }
+          }
+        }
         this.state.isBuffering = false;
         this.state.isLoading = false;
         this.state.isPlaying = true;
@@ -286,8 +382,19 @@ class SingleAudioController {
 
       this.audio.addEventListener('timeupdate', () => {
         if (!this.audio || !this.state.track || this.state.track.kind === 'tts_reading') return;
+        // Do not overwrite user's explicit anchor position with 0:00 while initial seek is landing
+        if (this.pendingStartSeekSec !== null) {
+          if (Math.abs(this.audio.currentTime - this.pendingStartSeekSec) <= 2.5) {
+            this.clearPendingSeek();
+          } else {
+            return;
+          }
+        }
         this.state.currentTime = this.audio.currentTime || 0;
-        this.state.duration = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+        this.state.duration =
+          Number.isFinite(this.audio.duration) && this.audio.duration > 0
+            ? this.audio.duration
+            : this.state.duration;
         const now = Date.now();
         if (now - this.lastSaveTime > 2000) {
           this.lastSaveTime = now;
@@ -301,11 +408,13 @@ class SingleAudioController {
       });
 
       this.audio.addEventListener('ended', () => {
+        if (!this.state.track) return;
         this.handleTrackEnded(this.generationId);
       });
 
       this.audio.addEventListener('error', () => {
         if (!this.state.track || this.state.track.kind === 'tts_reading') return;
+        this.clearPendingSeek();
         this.state.isLoading = false;
         this.state.isBuffering = false;
         this.state.isPlaying = false;
@@ -323,6 +432,8 @@ class SingleAudioController {
   updateActiveAyahFromTiming(sura: number, aya: number, surahLabel?: string): void {
     const t = this.state.track;
     if (!t || !t.isContinuousSurah || t.sura !== sura || t.aya === aya) return;
+    // Never overwrite user's explicit anchor ayah while initial seek is still landing!
+    if (this.pendingStartSeekSec !== null) return;
     const sMeta = getSurahMeta(sura);
     const label = surahLabel || sMeta?.nameEn || `Surah ${sura}`;
     const updated: AudioTrack = {
@@ -555,19 +666,71 @@ class SingleAudioController {
 
     const audio = this.ensureAudioElement();
     const isSameSrc = audio.src === track.url;
+    const explicitSeek =
+      typeof track.startSeekSec === 'number' && Number.isFinite(track.startSeekSec) && track.startSeekSec > 0
+        ? track.startSeekSec
+        : null;
+
+    if (explicitSeek !== null) {
+      this.setPendingSeek(explicitSeek);
+    } else {
+      this.clearPendingSeek();
+    }
+
     if (!isSameSrc) {
       audio.src = track.url;
+      // Trigger metadata fetch cleanly so seeking to explicitSeek succeeds before first audible frame
+      if (explicitSeek !== null && typeof audio.load === 'function') {
+        audio.load();
+      }
     }
     audio.playbackRate = this.state.playbackRate;
 
-    if (typeof track.startSeekSec === 'number' && track.startSeekSec >= 0) {
+    // Wait briefly for HAVE_METADATA before seeking to a mid-Surah ayah (fixes 2:6 -> 2:1 jump!)
+    const ensureMetadataReady = async () => {
+      if (audio.readyState >= 1) return true;
+      return await new Promise<boolean>((resolve) => {
+        let done = false;
+        const finish = (ok: boolean) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          audio.removeEventListener('loadedmetadata', onMeta);
+          audio.removeEventListener('error', onErr);
+          resolve(ok);
+        };
+        const onMeta = () => finish(true);
+        const onErr = () => finish(false);
+        const timer = setTimeout(() => finish(audio.readyState >= 1), 6500);
+        audio.addEventListener('loadedmetadata', onMeta, { once: true });
+        audio.addEventListener('error', onErr, { once: true });
+      });
+    };
+
+    if (explicitSeek !== null) {
+      const metaOk = await ensureMetadataReady();
+      if (gen !== this.generationId) {
+        audio.pause();
+        return;
+      }
+      if (metaOk && Number.isFinite(audio.duration) && audio.duration > 0) {
+        this.state.duration = audio.duration;
+      }
       try {
-        audio.currentTime = track.startSeekSec;
+        audio.currentTime = Math.min(
+          explicitSeek,
+          Number.isFinite(audio.duration) && audio.duration > 0 ? Math.max(0, audio.duration - 0.5) : explicitSeek
+        );
+        this.state.currentTime = explicitSeek;
       } catch {
-        // apply after loadedmetadata below
+        // Retry once play begins
       }
     } else if (fromStart) {
-      audio.currentTime = 0;
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore before metadata
+      }
     } else {
       const resumeSec = await getAudioPosition(track.id);
       if (gen !== this.generationId) return;
@@ -582,13 +745,21 @@ class SingleAudioController {
 
     try {
       await audio.play();
-      if (gen !== this.generationId) return;
-      if (typeof track.startSeekSec === 'number' && track.startSeekSec > 0 && audio.currentTime < track.startSeekSec - 1) {
+      if (gen !== this.generationId) {
+        audio.pause();
+        return;
+      }
+      if (explicitSeek !== null && Math.abs(audio.currentTime - explicitSeek) > 2.5) {
         try {
-          audio.currentTime = track.startSeekSec;
+          audio.currentTime = explicitSeek;
         } catch {
-          // ignore
+          // pendingSeekTimer will clear once seeked or timed out
         }
+      } else if (explicitSeek !== null) {
+        this.clearPendingSeek();
+      }
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        this.state.duration = audio.duration;
       }
       this.state.isPlaying = true;
       this.state.isLoading = false;
@@ -597,6 +768,7 @@ class SingleAudioController {
       this.emit();
     } catch (err: unknown) {
       if (gen !== this.generationId) return;
+      this.clearPendingSeek();
       this.state.isPlaying = false;
       this.state.isLoading = false;
       this.state.isBuffering = false;
@@ -768,8 +940,18 @@ class SingleAudioController {
 
   seek(seconds: number): void {
     if (!this.audio || !Number.isFinite(seconds)) return;
-    this.audio.currentTime = Math.max(0, Math.min(seconds, this.state.duration || seconds));
-    this.state.currentTime = this.audio.currentTime;
+    const maxDur =
+      Number.isFinite(this.audio.duration) && this.audio.duration > 0
+        ? this.audio.duration
+        : this.state.duration || seconds;
+    const clamped = Math.max(0, Math.min(seconds, maxDur));
+    this.clearPendingSeek();
+    try {
+      this.audio.currentTime = clamped;
+    } catch {
+      // ignore if stream not ready
+    }
+    this.state.currentTime = clamped;
     this.emit();
   }
 
@@ -835,10 +1017,15 @@ class SingleAudioController {
 
   stop(): void {
     this.generationId += 1;
+    this.clearPendingSeek();
     this.stopTts();
     if (this.audio) {
       this.audio.pause();
-      this.audio.currentTime = 0;
+      try {
+        this.audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
     }
     this.state.isPlaying = false;
     this.state.isLoading = false;
@@ -852,9 +1039,26 @@ class SingleAudioController {
   close(): void {
     this.stop();
     this.setSleepTimer(null);
+    if (this.audio) {
+      try {
+        this.audio.removeAttribute('src');
+        this.audio.load();
+      } catch {
+        // ignore
+      }
+    }
+    if (this.preloader) {
+      try {
+        this.preloader.removeAttribute('src');
+        this.preloader.load();
+      } catch {
+        // ignore
+      }
+    }
     this.state.track = null;
     this.state.queue = [];
     this.state.queueIndex = -1;
+    this.state.duration = 0;
     this.state.notice = null;
     this.syncMediaSession(null);
     this.emit();

@@ -13,6 +13,11 @@ import { UI_LABELS } from '../../services/content/display-labels';
 import { audioPlayer } from '../../services/audio/audio-player';
 import { HadeethEncCategory, HadeethEncDetail, HadeethEncListItem, WordMeaningEntry } from '../../types';
 import { ErrorState } from '../common/ErrorState';
+import {
+  DeferredReveal,
+  HadeethEncCategoriesSkeleton,
+  HadeethEncListSkeleton,
+} from '../common/Skeletons';
 import { ApiClientError } from '../../services/api/api-client';
 import { ContentActionMenu } from '../common/ContentActionMenu';
 import { WordMeaningSheet } from '../translation/WordMeaningSheet';
@@ -351,9 +356,11 @@ export const HadeethEncPanel: React.FC = () => {
         <h2 className="text-base font-bold text-slate-900 dark:text-white">{selectedCategory.title}</h2>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">{ex.loading}</div>
+          <DeferredReveal delayMs={100}>
+            <HadeethEncListSkeleton />
+          </DeferredReveal>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 animate-data-reveal">
             {items.map((item) => (
               <button
                 key={item.id}
@@ -417,9 +424,11 @@ export const HadeethEncPanel: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-slate-500">{ex.loading}</div>
+        <DeferredReveal delayMs={100}>
+          <HadeethEncCategoriesSkeleton />
+        </DeferredReveal>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-data-reveal">
           {categories.map((cat) => (
             <button
               key={cat.id}

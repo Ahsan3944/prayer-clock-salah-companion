@@ -16,6 +16,12 @@ export interface AlignedWordToken {
   end: number;   // UTF-16 offset in original Ayah string
   /** Grapheme clusters that carry a base Arabic letter (with all combining harakat kept attached) */
   letters: Utf16Range[];
+  /**
+   * Optional provider-expanded letter map duplicating the host grapheme UTF-16 range
+   * for consonant+dagger-alef (ـٰ) and alef+madda (أٓ) so MP3Quran v4 letter indices align
+   * accurately WITHOUT ever splitting combining marks or mutating the Arabic source text.
+   */
+  extendedLetters?: Utf16Range[];
 }
 
 export interface ResolvedHighlight {
@@ -30,7 +36,7 @@ export interface ResolvedHighlight {
 
 /**
  * Matches Arabic base letters (including Alef Wasla ٱ, Hamza forms, Ta Marbuta, Alef Maqsura,
- * dagger alef when standalone, etc.) while skipping pure waqf/annotation marks (ۖ-۩) and punctuation.
+ * etc.) while skipping pure waqf/annotation marks (ۖ-۩) and punctuation.
  */
 const ARABIC_BASE_LETTER_RE =
   /[\u0621-\u063A\u0641-\u064A\u066E-\u066F\u0671-\u06D3\u06D5\u06EE-\u06EF\u06FA-\u06FC\u06FF]/u;
@@ -96,15 +102,31 @@ export function indexArabicAyahText(arabicText: string): AlignedWordToken[] {
     const end = start + raw.length;
     const graphemes = getGraphemeSegments(raw);
     const letters: Utf16Range[] = [];
+    const extendedLetters: Utf16Range[] = [];
+    let hasExpansion = false;
 
     for (const g of graphemes) {
       // Only include graphemes whose leading or contained char is an Arabic base letter.
       // Combining marks/harakat remain attached inside [g.index, g.index + g.segment.length]!
       if (ARABIC_BASE_LETTER_RE.test(g.segment)) {
-        letters.push({
+        const range: Utf16Range = {
           start: start + g.index,
           end: start + g.index + g.segment.length,
-        });
+        };
+        letters.push(range);
+        extendedLetters.push(range);
+
+        // MP3Quran v4 frequently counts superscript dagger alef (\u0670) on consonants
+        // (e.g. الرَّحْمَٰنِ, الْكِتَٰبُ) and alef-hamza+madda (أٓ) as an extra elongated alef slot.
+        // Duplicate the intact host grapheme range instead of splitting combining marks.
+        const firstCh = g.segment[0];
+        const isDaggerOnConsonant =
+          g.segment.includes('\u0670') && firstCh !== '\u0648' && firstCh !== '\u0649';
+        const isAlefHamzaMadda = g.segment.startsWith('\u0623\u0653');
+        if (isDaggerOnConsonant || isAlefHamzaMadda) {
+          extendedLetters.push(range);
+          hasExpansion = true;
+        }
       }
     }
 
@@ -114,6 +136,7 @@ export function indexArabicAyahText(arabicText: string): AlignedWordToken[] {
       start,
       end,
       letters,
+      ...(hasExpansion ? { extendedLetters } : {}),
     });
   }
 
@@ -166,7 +189,7 @@ export function resolveHighlightTarget(params: {
     };
   }
 
-  // Validate word mapping consistency (don't highlight wrong word if counts diverge wildly)
+  // Validate word mapping consistency (don't highlight wrong word if counts diverge)
   const wordCountMatches =
     maxWordTimingCount === undefined ||
     maxWordTimingCount === tokens.length;
@@ -203,14 +226,30 @@ export function resolveHighlightTarget(params: {
     };
   }
 
-  // Check whether MP3Quran letter indices align cleanly with this word's base-letter clusters
+  // Strictly match provider letter count against base grapheme clusters OR dagger-alef-expanded clusters
+  // so no letter is ever shifted onto an unrelated neighbor!
   const indices = activeLetterGroup.letterIndices;
-  const letterCount = wordToken.letters.length;
   const maxIdx = Math.max(...indices, maxLetterIndexInWord ?? 0);
+  const expectedTotal = maxLetterIndexInWord ?? maxIdx;
 
-  // If provider has more letters than visual base-letter clusters (e.g. expanded dagger alef / shadda decomposition)
-  // or no letters exist, safely fall back to Word Highlight rather than lighting an unrelated letter!
-  if (letterCount === 0 || maxIdx > letterCount) {
+  let activeLetters: Utf16Range[] | null = null;
+  if (
+    wordToken.letters.length > 0 &&
+    (maxLetterIndexInWord !== undefined
+      ? expectedTotal === wordToken.letters.length
+      : maxIdx <= wordToken.letters.length)
+  ) {
+    activeLetters = wordToken.letters;
+  } else if (
+    wordToken.extendedLetters &&
+    wordToken.extendedLetters.length > 0 &&
+    expectedTotal === wordToken.extendedLetters.length &&
+    maxIdx <= wordToken.extendedLetters.length
+  ) {
+    activeLetters = wordToken.extendedLetters;
+  }
+
+  if (!activeLetters || maxIdx > activeLetters.length) {
     return {
       effectiveLevel: 'word',
       ayah,
@@ -220,6 +259,8 @@ export function resolveHighlightTarget(params: {
       haloRange: null,
     };
   }
+
+  const letterCount = activeLetters.length;
 
   // If the entire group has ONLY null confidence and covers too much of the word, show word highlight
   const allNullConf = activeLetterGroup.hasNullConfidence && activeLetterGroup.minConfidence === null;
@@ -239,16 +280,16 @@ export function resolveHighlightTarget(params: {
   const lastIdx0 = Math.min(letterCount - 1, Math.max(...indices) - 1);
 
   const letterRange: Utf16Range = {
-    start: wordToken.letters[firstIdx0].start,
-    end: wordToken.letters[lastIdx0].end,
+    start: activeLetters[firstIdx0].start,
+    end: activeLetters[lastIdx0].end,
   };
 
   // Gentle diffused halo spanning ~2-3 visual letters around the active letter position
   const haloStart0 = Math.max(0, firstIdx0 - 1);
   const haloEnd0 = Math.min(letterCount - 1, lastIdx0 + 1);
   const haloRange: Utf16Range = {
-    start: wordToken.letters[haloStart0].start,
-    end: wordToken.letters[haloEnd0].end,
+    start: activeLetters[haloStart0].start,
+    end: activeLetters[haloEnd0].end,
   };
 
   return {

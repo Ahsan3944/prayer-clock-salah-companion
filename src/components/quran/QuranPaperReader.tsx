@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Home,
   Languages,
+  Loader2,
   Minus,
   Moon,
   Pause,
@@ -24,7 +25,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Square,
   Sun,
+  Sunset,
   Volume2,
   X,
 } from 'lucide-react';
@@ -35,10 +38,20 @@ import {
   buildQuranPlaybackQueue,
   resolveSynchronizedSurahTrack,
 } from '../../services/providers/quran-audio-adapter';
-import { fetchMp3QuranAyahTimingsFull } from '../../services/audio/recitation-timing-service';
+import {
+  fetchMp3QuranAyahTimingsFull,
+  fetchMp3QuranWordTimingsRange,
+} from '../../services/audio/recitation-timing-service';
+import {
+  clampLocalPageElapsed,
+  computePageAudioBounds,
+  getSegmentWordRange,
+  localElapsedToGlobalSeek,
+} from '../../services/audio/page-audio-bounds';
 import {
   AudioPlayerSnapshot,
   audioPlayer,
+  formatPlaybackTime,
 } from '../../services/audio/audio-player';
 import {
   formatJuzLabel,
@@ -56,31 +69,52 @@ import {
   findSegmentPageIndexForHighlight,
   getQuranPaperMarker,
   getResponsiveDefaultPaperFontSize,
+  getSavedPaperAutoPageTurn,
   getSavedPaperFontSize,
   getSavedPaperShowTranslation,
-  getSavedPaperTone,
   hasSavedPaperFontSize,
   paginateSegmentsByMeasure,
+  savePaperAutoPageTurn,
   savePaperFontSize,
   savePaperShowTranslation,
   savePaperTone,
   saveQuranPaperMarker,
   toArabicIndicDigits,
 } from '../../services/navigation/paper-marker';
+import {
+  nextThemePalette,
+  paletteToPaperTone,
+} from '../../services/theme';
 import { useRecitationSync } from '../../hooks/useRecitationSync';
 import { PaperWordHighlight } from './PaperWordHighlight';
-import { QuranSurahCacheRecord, SupportedLanguage } from '../../types';
+import { PaperCurlOverlay, PaperCurlOverlayHandle } from './PaperCurlOverlay';
+import {
+  CurlDirection,
+  computePageCurlForProgress,
+  computePageCurlFromTip,
+  easePageTurn,
+  getCurlTipForProgress,
+} from '../../services/navigation/page-curl-geometry';
+import {
+  QuranSurahCacheRecord,
+  RecitationHighlightLevel,
+  ResolvedThemePalette,
+  SupportedLanguage,
+} from '../../types';
 
 interface QuranPaperReaderProps {
   initialSurah: number;
   initialAyah?: number;
   translationKey: string;
   reciterId?: string;
+  highlightLevel?: RecitationHighlightLevel;
   autoNext?: boolean;
   autoNextSurah?: boolean;
   language: SupportedLanguage;
   useLocalDigits: boolean;
   isDarkTheme: boolean;
+  resolvedTheme?: ResolvedThemePalette;
+  onThemeChange?: (mode: ResolvedThemePalette) => void;
   onClose: (lastSurah: number, lastAyah: number) => void;
   onGoHome: () => void;
   onMarkerChange?: (marker: QuranPaperMarker | null) => void;
@@ -102,6 +136,8 @@ const TONE_STYLES: Record<
     bannerBg: string;
     markerHighlight: string;
     pickerBg: string;
+    paperSolidHex: string;
+    paperBackHex: string;
   }
 > = {
   paper: {
@@ -117,6 +153,8 @@ const TONE_STYLES: Record<
     bannerBg: 'bg-[#f2e8d3] border-[#d6c7a6]',
     markerHighlight: 'bg-[#0c6b53]/12 ring-1 ring-[#0c6b53]/40 text-[#0a5240]',
     pickerBg: 'bg-[#fbf6ea] border-[#d6c7a6] text-[#1e1912]',
+    paperSolidHex: '#fbf6ea',
+    paperBackHex: '#ece0c4',
   },
   sepia: {
     shell: 'bg-[#e6d7bb]',
@@ -131,6 +169,8 @@ const TONE_STYLES: Record<
     bannerBg: 'bg-[#e5d4b6] border-[#c4b08a]',
     markerHighlight: 'bg-[#0e604b]/15 ring-1 ring-[#0e604b]/45 text-[#094737]',
     pickerBg: 'bg-[#efe2ca] border-[#c4b08a] text-[#2b2116]',
+    paperSolidHex: '#efe2ca',
+    paperBackHex: '#decba6',
   },
   night: {
     shell: 'bg-[#080f0f]',
@@ -145,6 +185,8 @@ const TONE_STYLES: Record<
     bannerBg: 'bg-[#122423] border-[#21403d]',
     markerHighlight: 'bg-[#55d6b1]/15 ring-1 ring-[#55d6b1]/45 text-[#7ae6c7]',
     pickerBg: 'bg-[#0f1d1d] border-[#1f3936] text-[#edf2ef]',
+    paperSolidHex: '#0e1919',
+    paperBackHex: '#152927',
   },
 };
 
@@ -242,11 +284,14 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   initialAyah = 1,
   translationKey,
   reciterId: initialReciterId,
+  highlightLevel = 'letter',
   autoNext = true,
   autoNextSurah = true,
   language,
   useLocalDigits,
   isDarkTheme,
+  resolvedTheme,
+  onThemeChange,
   onClose,
   onGoHome,
   onMarkerChange,
@@ -271,9 +316,12 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   const [showTranslation, setShowTranslation] = useState<boolean>(() =>
     getSavedPaperShowTranslation()
   );
-  const [tone, setTone] = useState<PaperTone>(() =>
-    getSavedPaperTone(isDarkTheme ? 'night' : 'paper')
+  // Single source of truth: always mirror global app theme (never drift to a stale independent paper tone)
+  const [localFallbackPalette, setLocalFallbackPalette] = useState<ResolvedThemePalette>(
+    () => (isDarkTheme ? 'dark' : 'light')
   );
+  const effectivePalette: ResolvedThemePalette = resolvedTheme ?? localFallbackPalette;
+  const tone: PaperTone = paletteToPaperTone(effectivePalette);
   const [fontSize, setFontSize] = useState<number>(() => {
     const fallback =
       typeof window !== 'undefined'
@@ -282,6 +330,9 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     return getSavedPaperFontSize(fallback);
   });
   const [marker, setMarker] = useState<QuranPaperMarker | null>(() => getQuranPaperMarker());
+  const [autoPageTurn, setAutoPageTurn] = useState<boolean>(() =>
+    getSavedPaperAutoPageTurn(true)
+  );
   const [inlineToast, setInlineToast] = useState<string | null>(null);
 
   // Integrated Quran Audio Recitation state
@@ -314,12 +365,18 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     return () => unsubAdvance();
   }, [autoNextSurah]);
 
-  // Verified word- and letter-level synchronization anchored to actual HTMLAudioElement.currentTime
-  const { activeHighlight } = useRecitationSync({
+  // Verified word/letter warm ivory-gold Noor synchronization anchored strictly to HTMLAudioElement.currentTime
+  const {
+    activeHighlight,
+    ayahTimings,
+    wordTimingsMap,
+    wordTimingsRevision,
+    ensureAyahWordTimings,
+  } = useRecitationSync({
     selectedSurah: surah,
     ayahs: surahData?.ayahs,
     playerSnap,
-    highlightLevel: 'letter',
+    highlightLevel,
     uiLanguage: language,
   });
 
@@ -327,12 +384,43 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   const [sheetSize, setSheetSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [fontsTick, setFontsTick] = useState<number>(0);
 
-  // Smooth touch swipe & page-turn transition state
-  const [dragOffsetX, setDragOffsetX] = useState<number>(0);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [pageAnim, setPageAnim] = useState<'none' | 'next' | 'prev'>('none');
+  // Exact geometric real-paper corner curl state (60fps ref-driven, supports drag + click/auto-turn)
+  interface PageSnapshot {
+    segments: PaperSegment[];
+    showBanner: boolean;
+    surahNumber: number;
+    surahNameAr: string;
+    surahNameLoc: string;
+    surahAyahCount: number;
+    showBismillah: boolean;
+    showTranslation: boolean;
+    fontSize: number;
+    mushafLineHeight: number;
+    transLineHeight: number;
+    pageDisplay: string;
+  }
+  const [curlSession, setCurlSession] = useState<{
+    seq: number;
+    direction: CurlDirection;
+    mode: 'commit' | 'drag';
+    snapshot: PageSnapshot;
+    underleaf: PageSnapshot | null;
+    startProgress: number;
+  } | null>(null);
 
-  const touchStartRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const curlOverlayRef = useRef<PaperCurlOverlayHandle>(null);
+  const curlRafRef = useRef<number | null>(null);
+  const dragTipRef = useRef<{ progress: number; x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    active: boolean;
+    direction: CurlDirection | null;
+  } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+  const manualFollowBlockedAyahRef = useRef<number | null>(null);
   const historyPushedRef = useRef<boolean>(false);
   const closingViaPopRef = useRef<boolean>(false);
   const closedRef = useRef<boolean>(false);
@@ -342,6 +430,7 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   const currentAyahRef = useRef<number>(initialAyah);
   const currentSurahRef = useRef<number>(initialSurah);
   const activeSurahItemRef = useRef<HTMLButtonElement>(null);
+  const curlSeqRef = useRef<number>(0);
 
   const theme = TONE_STYLES[tone];
   const isRtlTranslation = language === 'ar' || language === 'ur';
@@ -518,19 +607,34 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   ]);
 
   // Restore exact reading position whenever pagination finishes or Surah changes
+  // (never snap back from page 2 of a split long ayah like 2:282 after manual turn!)
   useEffect(() => {
     if (pages.length === 0) return;
     if (openAtLastPage) {
       setPageIndex(pages.length - 1);
       setOpenAtLastPage(false);
     } else {
-      const idx = findSegmentPageIndexForAyah(pages, targetAyah);
-      setPageIndex(Math.max(0, Math.min(pages.length - 1, idx)));
+      const currentSegs = pages[pageIndex];
+      const stillOnTarget =
+        currentSegs && currentSegs.some((seg) => seg.ayah.aya === targetAyah);
+      if (!stillOnTarget) {
+        const idx = findSegmentPageIndexForAyah(pages, targetAyah);
+        setPageIndex(Math.max(0, Math.min(pages.length - 1, idx)));
+      }
     }
-  }, [pages, targetAyah, openAtLastPage]);
+  }, [pages, targetAyah, openAtLastPage, pageIndex]);
 
   const currentPageSegments = pages[pageIndex] || [];
   const firstAyahOnPage = currentPageSegments[0]?.ayah.aya ?? 1;
+
+  // Ensure word timings are fetched for any split ayah spanning current page boundaries
+  useEffect(() => {
+    if (currentPageSegments.length === 0) return;
+    const firstSeg = currentPageSegments[0];
+    const lastSeg = currentPageSegments[currentPageSegments.length - 1];
+    if (!firstSeg.isFirstOfAyah) ensureAyahWordTimings(firstSeg.ayah.aya);
+    if (!lastSeg.isLastOfAyah) ensureAyahWordTimings(lastSeg.ayah.aya);
+  }, [currentPageSegments, ensureAyahWordTimings]);
 
   useEffect(() => {
     currentSurahRef.current = surah;
@@ -559,52 +663,69 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   );
 
   const handleCycleTone = useCallback(() => {
-    setTone((prev) => {
-      const next: PaperTone = prev === 'paper' ? 'sepia' : prev === 'sepia' ? 'night' : 'paper';
-      savePaperTone(next);
-      return next;
-    });
+    const nextPalette = nextThemePalette(effectivePalette);
+    const nextTone = paletteToPaperTone(nextPalette);
+    savePaperTone(nextTone);
+    if (onThemeChange) {
+      onThemeChange(nextPalette);
+    } else {
+      setLocalFallbackPalette(nextPalette);
+    }
+  }, [effectivePalette, onThemeChange]);
+
+  const cleanupSyntheticHistoryEntry = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (historyPushedRef.current && window.history?.state?.quranPaperMode) {
+      historyPushedRef.current = false;
+      try {
+        window.history.replaceState(null, '', window.location.href);
+      } catch {
+        // Ignore restricted history API contexts
+      }
+    }
   }, []);
 
   const finishClose = useCallback(() => {
     if (closedRef.current) return;
     closedRef.current = true;
+    cleanupSyntheticHistoryEntry();
     onClose(currentSurahRef.current, currentAyahRef.current);
-  }, [onClose]);
+  }, [cleanupSyntheticHistoryEntry, onClose]);
 
   const handleRequestBack = useCallback(() => {
     if (pickerOpen) {
       setPickerOpen(false);
       return;
     }
-    if (historyPushedRef.current && window.history?.state?.quranPaperMode) {
-      window.history.back();
-      return;
-    }
+    // Always close deterministically & immediately (never stall waiting on iframe popstate)
     finishClose();
   }, [pickerOpen, finishClose]);
 
   const handleRequestHome = useCallback(() => {
     if (closedRef.current) return;
     closedRef.current = true;
-    if (historyPushedRef.current && window.history?.state?.quranPaperMode) {
-      historyPushedRef.current = false;
-      window.history.replaceState(null, '', window.location.href);
-    }
+    cleanupSyntheticHistoryEntry();
     onGoHome();
-  }, [onGoHome]);
+  }, [cleanupSyntheticHistoryEntry, onGoHome]);
 
   // Hook mobile hardware/browser back button cleanly into closing Paper Mode
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.pushState) return;
-    window.history.pushState({ quranPaperMode: true }, '');
-    historyPushedRef.current = true;
+    const token = `paper_${Date.now()}`;
+    try {
+      window.history.pushState({ quranPaperMode: true, token }, '');
+      historyPushedRef.current = true;
+    } catch {
+      historyPushedRef.current = false;
+    }
 
     const onPopState = () => {
-      if (closingViaPopRef.current) return;
-      closingViaPopRef.current = true;
-      historyPushedRef.current = false;
-      finishClose();
+      if (closedRef.current || closingViaPopRef.current) return;
+      if (!window.history?.state?.quranPaperMode) {
+        closingViaPopRef.current = true;
+        historyPushedRef.current = false;
+        finishClose();
+      }
     };
 
     window.addEventListener('popstate', onPopState);
@@ -613,44 +734,210 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     };
   }, [finishClose]);
 
-  const triggerPageAnim = useCallback((dir: 'next' | 'prev') => {
-    setPageAnim(dir);
-    window.setTimeout(() => setPageAnim('none'), 210);
+  useEffect(() => {
+    return () => {
+      if (curlRafRef.current) window.cancelAnimationFrame(curlRafRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
+
+  const isReducedMotion = useCallback(() => {
+    if (typeof document === 'undefined') return false;
+    return (
+      document.documentElement.classList.contains('reduce-motion') ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    );
+  }, []);
+
+  const stopCurlRaf = useCallback(() => {
+    if (curlRafRef.current) {
+      window.cancelAnimationFrame(curlRafRef.current);
+      curlRafRef.current = null;
+    }
+  }, []);
+
+  const buildSnapshotForPage = useCallback(
+    (idx: number): PageSnapshot | null => {
+      if (!surahMeta) return null;
+      const segs = pages[idx];
+      if (!segs || segs.length === 0) return null;
+      const pCount = Math.max(1, pages.length);
+      return {
+        segments: segs,
+        showBanner: idx === 0,
+        surahNumber: surahMeta.number,
+        surahNameAr: surahMeta.nameAr,
+        surahNameLoc: localizedSurahName,
+        surahAyahCount: surahMeta.ayahs,
+        showBismillah: showBismillahOnPage1 && idx === 0,
+        showTranslation,
+        fontSize,
+        mushafLineHeight,
+        transLineHeight,
+        pageDisplay: `${s.pageLabel} ${localizeDigits(idx + 1, language, useLocalDigits)} / ${localizeDigits(pCount, language, useLocalDigits)}`,
+      };
+    },
+    [
+      surahMeta,
+      pages,
+      localizedSurahName,
+      showBismillahOnPage1,
+      showTranslation,
+      fontSize,
+      mushafLineHeight,
+      transLineHeight,
+      s.pageLabel,
+      language,
+      useLocalDigits,
+    ]
+  );
+
+  const capturePageSnapshot = useCallback(
+    () => buildSnapshotForPage(pageIndex),
+    [buildSnapshotForPage, pageIndex]
+  );
+
+  const runCurlAnimation = useCallback(
+    (params: {
+      direction: CurlDirection;
+      fromProgress: number;
+      toProgress: number;
+      durationMs: number;
+      onDone?: () => void;
+    }) => {
+      stopCurlRaf();
+      const { direction, fromProgress, toProgress, durationMs, onDone } = params;
+      const el = articleRef.current;
+      const rect = el?.getBoundingClientRect();
+      const w = rect?.width || 360;
+      const h = rect?.height || 520;
+
+      // Apply start frame immediately so there is zero flash
+      const startGeom = computePageCurlForProgress({
+        width: w,
+        height: h,
+        progress: Math.max(0.004, fromProgress),
+        direction,
+      });
+      if (startGeom) curlOverlayRef.current?.applyGeometry(startGeom, w, h);
+
+      const startedAt = performance.now();
+      const dur = Math.max(120, durationMs);
+      const step = (now: number) => {
+        const rawT = Math.min(1, (now - startedAt) / dur);
+        const eased = fromProgress + (toProgress - fromProgress) * easePageTurn(rawT);
+        const box = articleRef.current?.getBoundingClientRect();
+        const cw = box?.width || w;
+        const ch = box?.height || h;
+        const geom = computePageCurlForProgress({
+          width: cw,
+          height: ch,
+          progress: Math.max(0.004, Math.min(1, eased)),
+          direction,
+        });
+        if (geom) curlOverlayRef.current?.applyGeometry(geom, cw, ch);
+
+        if (rawT < 1) {
+          curlRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          curlRafRef.current = null;
+          setCurlSession(null);
+          onDone?.();
+        }
+      };
+
+      curlRafRef.current = window.requestAnimationFrame(step);
+    },
+    [stopCurlRaf]
+  );
+
+  // Immediately kick off exact geometric curl on frame 0 as soon as a commit curl session mounts
+  useLayoutEffect(() => {
+    if (!curlSession || curlSession.mode !== 'commit') return;
+    const remain = Math.max(0.15, 1 - curlSession.startProgress);
+    const durationMs = Math.round(Math.max(180, Math.min(500, remain * 500)));
+    runCurlAnimation({
+      direction: curlSession.direction,
+      fromProgress: curlSession.startProgress,
+      toProgress: 1,
+      durationMs,
+    });
+  }, [curlSession, runCurlAnimation]);
+
+  const triggerPageAnim = useCallback(
+    (dir: CurlDirection, fromProgress = 0.004) => {
+      stopCurlRaf();
+      if (isReducedMotion()) {
+        setCurlSession(null);
+        return;
+      }
+      const snap = capturePageSnapshot();
+      if (!snap) {
+        setCurlSession(null);
+        return;
+      }
+      curlSeqRef.current += 1;
+      setCurlSession({
+        seq: curlSeqRef.current,
+        direction: dir,
+        mode: 'commit',
+        snapshot: snap,
+        underleaf: null,
+        startProgress: fromProgress,
+      });
+    },
+    [stopCurlRaf, isReducedMotion, capturePageSnapshot]
+  );
+
+  const handleToggleAutoPageTurn = useCallback(() => {
+    setAutoPageTurn((prev) => {
+      const next = !prev;
+      savePaperAutoPageTurn(next);
+      manualFollowBlockedAyahRef.current = null;
+      showToast(next ? s.autoPageTurnOn : s.autoPageTurnOff);
+      return next;
+    });
+  }, [showToast, s.autoPageTurnOn, s.autoPageTurnOff]);
 
   const goNextPage = useCallback(() => {
     if (loading || pages.length === 0 || pickerOpen) return;
+    if (playerSnap?.isPlaying && playerSnap.track?.sura === surah) {
+      manualFollowBlockedAyahRef.current = playerSnap.track.aya ?? null;
+    }
     if (pageIndex < pages.length - 1) {
       const nextIdx = pageIndex + 1;
+      triggerPageAnim('next');
       setPageIndex(nextIdx);
       setTargetAyah(pages[nextIdx]?.[0]?.ayah.aya ?? 1);
-      triggerPageAnim('next');
       return;
     }
     if (surah < 114) {
+      triggerPageAnim('next');
       setOpenAtLastPage(false);
       setTargetAyah(1);
       setSurah((sNum) => sNum + 1);
-      triggerPageAnim('next');
     }
-  }, [loading, pages, pageIndex, surah, pickerOpen, triggerPageAnim]);
+  }, [loading, pages, pageIndex, surah, pickerOpen, triggerPageAnim, playerSnap]);
 
   const goPrevPage = useCallback(() => {
     if (loading || pages.length === 0 || pickerOpen) return;
+    if (playerSnap?.isPlaying && playerSnap.track?.sura === surah) {
+      manualFollowBlockedAyahRef.current = playerSnap.track.aya ?? null;
+    }
     if (pageIndex > 0) {
       const prevIdx = pageIndex - 1;
+      triggerPageAnim('prev');
       setPageIndex(prevIdx);
       setTargetAyah(pages[prevIdx]?.[0]?.ayah.aya ?? 1);
-      triggerPageAnim('prev');
       return;
     }
     if (surah > 1) {
+      triggerPageAnim('prev');
       setOpenAtLastPage(true);
       setTargetAyah(1);
       setSurah((sNum) => sNum - 1);
-      triggerPageAnim('prev');
     }
-  }, [loading, pages, pageIndex, surah, pickerOpen, triggerPageAnim]);
+  }, [loading, pages, pageIndex, surah, pickerOpen, triggerPageAnim, playerSnap]);
 
   const toggleMarkerAt = useCallback(
     (ayaNum: number) => {
@@ -732,11 +1019,17 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [handleRequestBack, pickerOpen, goNextPage, goPrevPage, handleHeaderBookmarkClick]);
 
-  // Natural book touch swipe handlers (Swipe right -> Next Page in RTL Arabic Quran)
+  // Natural interactive real-paper touch curl handlers (drag peels the actual corner with your thumb!)
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (pickerOpen || e.touches.length !== 1) return;
+    if (pickerOpen || loading || pages.length === 0 || e.touches.length !== 1) return;
     const t = e.touches[0];
-    touchStartRef.current = { x: t.clientX, y: t.clientY, active: false };
+    touchStartRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      time: performance.now(),
+      active: false,
+      direction: null,
+    };
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -745,36 +1038,139 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     const t = e.touches[0];
     const dx = t.clientX - st.x;
     const dy = t.clientY - st.y;
+
     if (!st.active) {
-      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        const dir: CurlDirection = dx > 0 ? 'next' : 'prev';
+        const allowed =
+          dir === 'next'
+            ? pageIndex < pages.length - 1 || surah < 114
+            : pageIndex > 0 || surah > 1;
+        if (!allowed) {
+          touchStartRef.current = null;
+          return;
+        }
         st.active = true;
-        setIsDragging(true);
+        st.direction = dir;
+        suppressNextClickRef.current = true;
+        if (!isReducedMotion()) {
+          stopCurlRaf();
+          const snap = capturePageSnapshot();
+          const adjIdx = dir === 'next' ? pageIndex + 1 : pageIndex - 1;
+          const under = adjIdx >= 0 && adjIdx < pages.length ? buildSnapshotForPage(adjIdx) : null;
+          if (snap) {
+            curlSeqRef.current += 1;
+            setCurlSession({
+              seq: curlSeqRef.current,
+              direction: dir,
+              mode: 'drag',
+              snapshot: snap,
+              underleaf: under,
+              startProgress: 0.004,
+            });
+          }
+        }
       } else if (Math.abs(dy) > 18) {
         touchStartRef.current = null;
         return;
+      } else {
+        return;
       }
     }
-    if (st.active) {
-      setDragOffsetX(Math.max(-88, Math.min(88, dx * 0.52)));
+
+    if (st.active && st.direction && !isReducedMotion()) {
+      const box = articleRef.current?.getBoundingClientRect();
+      const w = box?.width || 360;
+      const h = box?.height || 520;
+      const progress = Math.max(0.01, Math.min(0.88, Math.abs(dx) / Math.max(120, w * 0.72)));
+      const tip = getCurlTipForProgress(w, h, progress, st.direction);
+      // Slight gentle vertical follow from finger Y movement for lifelike corner tension
+      const verticalBias = Math.max(-h * 0.14, Math.min(h * 0.1, dy * 0.35));
+      const geom = computePageCurlFromTip({
+        width: w,
+        height: h,
+        tip: { x: tip.x, y: Math.min(h - 4, Math.max(h * 0.48, tip.y + verticalBias)) },
+        direction: st.direction,
+      });
+      if (geom) {
+        dragTipRef.current = { progress: geom.progress, x: geom.tip.x, y: geom.tip.y };
+        curlOverlayRef.current?.applyGeometry(geom, w, h);
+      }
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const st = touchStartRef.current;
     touchStartRef.current = null;
-    setIsDragging(false);
-    setDragOffsetX(0);
-    if (!st || !st.active || e.changedTouches.length !== 1) return;
+    if (!st || !st.active || !st.direction || e.changedTouches.length !== 1) {
+      dragTipRef.current = null;
+      return;
+    }
 
     const dx = e.changedTouches[0].clientX - st.x;
-    if (dx > 42) {
-      goNextPage();
-    } else if (dx < -42) {
-      goPrevPage();
+    const elapsed = Math.max(1, performance.now() - st.time);
+    const velocity = Math.abs(dx) / elapsed;
+    const currentProgress = dragTipRef.current?.progress ?? 0;
+    const dir = st.direction;
+    dragTipRef.current = null;
+
+    const shouldCommit = Math.abs(dx) > 42 || currentProgress >= 0.24 || velocity >= 0.42;
+
+    if (!shouldCommit) {
+      if (isReducedMotion()) {
+        setCurlSession(null);
+      } else {
+        runCurlAnimation({
+          direction: dir,
+          fromProgress: Math.max(0.02, currentProgress),
+          toProgress: 0.002,
+          durationMs: 220,
+        });
+      }
+      return;
+    }
+
+    // Commit turn smoothly from exact finger release position
+    const resumeFrom = Math.max(0.02, currentProgress);
+    if (playerSnap?.isPlaying && playerSnap.track?.sura === surah) {
+      manualFollowBlockedAyahRef.current = playerSnap.track.aya ?? null;
+    }
+    if (dir === 'next') {
+      if (pageIndex < pages.length - 1) {
+        const nextIdx = pageIndex + 1;
+        triggerPageAnim('next', resumeFrom);
+        setPageIndex(nextIdx);
+        setTargetAyah(pages[nextIdx]?.[0]?.ayah.aya ?? 1);
+      } else if (surah < 114) {
+        triggerPageAnim('next', resumeFrom);
+        setOpenAtLastPage(false);
+        setTargetAyah(1);
+        setSurah((sNum) => sNum + 1);
+      } else {
+        setCurlSession(null);
+      }
+    } else {
+      if (pageIndex > 0) {
+        const prevIdx = pageIndex - 1;
+        triggerPageAnim('prev', resumeFrom);
+        setPageIndex(prevIdx);
+        setTargetAyah(pages[prevIdx]?.[0]?.ayah.aya ?? 1);
+      } else if (surah > 1) {
+        triggerPageAnim('prev', resumeFrom);
+        setOpenAtLastPage(true);
+        setTargetAyah(1);
+        setSurah((sNum) => sNum - 1);
+      } else {
+        setCurlSession(null);
+      }
     }
   };
 
   const handlePaperClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     const target = e.target as HTMLElement;
     if (target.closest('button') || target.closest('select') || target.closest('input')) return;
     if (selectedAyahMenu !== null) {
@@ -825,8 +1221,24 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
         });
         if (resolved) {
           continuousMeta = resolved.meta;
-          if (startAyah > 1) {
-            const timings = await fetchMp3QuranAyahTimingsFull(resolved.meta);
+          // Fetch real ayah timings + prefetch first word batch in parallel (Fixes Al-Fatihah 1:1 late highlight!)
+          const maxAy = getSurahMeta(surah)?.ayahs || startAyah;
+          const batchEnd = Math.min(maxAy, startAyah + 9);
+          const [timings, startWords] = await Promise.all([
+            fetchMp3QuranAyahTimingsFull(resolved.meta),
+            fetchMp3QuranWordTimingsRange(resolved.meta, startAyah, batchEnd),
+          ]);
+          const firstSegOnPage = currentPageSegments[0];
+          // If starting on a mid-ayah continuation page, seek to that exact segment's first word!
+          if (firstSegOnPage && firstSegOnPage.ayah.aya === startAyah && !firstSegOnPage.isFirstOfAyah) {
+            const wRange = getSegmentWordRange(firstSegOnPage);
+            const wordEntry = wRange
+              ? startWords.find((w) => w.ayah === startAyah && w.wordPosition === wRange.first)
+              : undefined;
+            if (wordEntry) startSeekSec = wordEntry.startMs / 1000;
+          }
+          // For ALL ayahs INCLUDING Al-Fatihah 1:1 (actual Bismillah start at 6.409s), seek straight to real startMs!
+          if (startSeekSec <= 0) {
             const entry = timings?.find((a) => a.ayah === startAyah);
             if (entry) startSeekSec = entry.startMs / 1000;
           }
@@ -873,6 +1285,7 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
       autoNextSurah,
       showToast,
       s.audioUnavailable,
+      currentPageSegments,
     ]
   );
 
@@ -880,6 +1293,20 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
     playerSnap?.track && playerSnap.track.sura === surah
   );
   const isThisSurahPlaying = isThisSurahAudioActive && Boolean(playerSnap?.isPlaying);
+  const isContinuousSyncedTrack = Boolean(
+    isThisSurahAudioActive && playerSnap?.track?.isContinuousSurah && playerSnap?.track?.mp3QuranCode
+  );
+  const pageBounds = useMemo(() => {
+    if (!isContinuousSyncedTrack) return null;
+    // Reference wordTimingsRevision so split-ayah bounds recompute once word timings finish loading
+    void wordTimingsRevision;
+    return computePageAudioBounds({
+      segments: currentPageSegments,
+      ayahTimings,
+      wordTimingsMap,
+    });
+  }, [isContinuousSyncedTrack, currentPageSegments, ayahTimings, wordTimingsMap, wordTimingsRevision]);
+
   const activePlayingAyah =
     activeHighlight && activeHighlight.effectiveLevel !== 'off'
       ? activeHighlight.ayah
@@ -894,18 +1321,26 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
 
   // Auto-turn page when live audio advances to an ayah OR word on another page (handles split long ayahs!)
   useEffect(() => {
-    if (!isThisSurahPlaying || !activePlayingAyah || pages.length === 0) return;
+    if (!autoPageTurn || !isThisSurahPlaying || !activePlayingAyah || pages.length === 0) return;
+    // Never flip the page while an explicit user anchor seek (e.g. 2:6 / 87.4s) is still landing
+    if (audioPlayer.isSeekPending()) return;
+    // If user just manually flipped while this exact ayah was reciting, wait until audio advances
+    if (manualFollowBlockedAyahRef.current !== null) {
+      if (manualFollowBlockedAyahRef.current === activePlayingAyah) return;
+      manualFollowBlockedAyahRef.current = null;
+    }
     const wordRange =
       activeHighlight && activeHighlight.ayah === activePlayingAyah
         ? activeHighlight.wordRange
         : null;
     const idx = findSegmentPageIndexForHighlight(pages, activePlayingAyah, wordRange);
     if (idx !== pageIndex) {
+      triggerPageAnim(idx > pageIndex ? 'next' : 'prev');
       setPageIndex(idx);
       setTargetAyah(activePlayingAyah);
-      triggerPageAnim(idx > pageIndex ? 'next' : 'prev');
     }
   }, [
+    autoPageTurn,
     isThisSurahPlaying,
     activePlayingAyah,
     activeHighlight,
@@ -946,12 +1381,85 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
   const canGoPrev = pageIndex > 0 || surah > 1;
   const markerElsewhere = Boolean(marker && !isMarkerOnCurrentPage);
 
-  const animClass =
-    pageAnim === 'next'
-      ? 'translate-x-2.5 opacity-85'
-      : pageAnim === 'prev'
-      ? '-translate-x-2.5 opacity-85'
-      : 'translate-x-0 opacity-100';
+  // Reusable static snapshot renderer for both the peeling front page & drag underleaf preview
+  const renderPageSnapshotSheet = (snap: PageSnapshot) => (
+    <div
+      className={`flex-1 min-h-0 overflow-hidden rounded-xl border px-3.5 py-3 sm:px-7 sm:py-5 flex flex-col ${theme.innerBorder}`}
+    >
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {snap.showBanner && (
+          <div className={`mb-3 rounded-xl border px-3 py-2 text-center shrink-0 ${theme.bannerBg}`}>
+            <div dir="rtl" lang="ar" className="font-amiri text-xl sm:text-2xl font-bold leading-snug">
+              سُورَةُ {snap.surahNameAr}
+            </div>
+            <div className={`text-[10px] font-medium mt-0.5 ${theme.muted}`}>
+              {localizeDigits(snap.surahNumber, language, useLocalDigits)}. {snap.surahNameLoc} ·{' '}
+              {localizeDigits(snap.surahAyahCount, language, useLocalDigits)}
+            </div>
+          </div>
+        )}
+        {snap.showBismillah && (
+          <div dir="rtl" lang="ar" className="font-amiri text-lg sm:text-xl text-center mb-3 leading-relaxed opacity-95 shrink-0">
+            بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+          </div>
+        )}
+        <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-start">
+          {!snap.showTranslation ? (
+            <div
+              dir="rtl"
+              lang="ar"
+              style={{
+                fontSize: `${snap.fontSize}px`,
+                lineHeight: snap.mushafLineHeight,
+              }}
+              className="font-amiri text-justify [text-align-last:center] tracking-normal"
+            >
+              {snap.segments.map((seg) => (
+                <span key={`snap-${seg.key}`}>
+                  {seg.arabicText}{' '}
+                  <span className={`inline-flex items-center justify-center align-middle mx-1 px-1.5 text-[0.7em] leading-none ${theme.accent}`}>
+                    {seg.isLastOfAyah ? `﴿${toArabicIndicDigits(seg.ayah.aya)}﴾` : '⋯'}
+                  </span>{' '}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {snap.segments.map((seg, idx) => (
+                <div
+                  key={`snap-${seg.key}`}
+                  className={idx < snap.segments.length - 1 ? `pb-2.5 border-b ${theme.innerBorder}` : ''}
+                >
+                  <p
+                    dir="rtl"
+                    lang="ar"
+                    style={{ fontSize: `${snap.fontSize}px`, lineHeight: snap.transLineHeight }}
+                    className="font-amiri text-end"
+                  >
+                    {seg.arabicText}{' '}
+                    <span className={`inline-flex items-center justify-center align-middle ms-1 px-1.5 text-[0.68em] leading-none ${theme.accent}`}>
+                      {seg.isLastOfAyah ? `﴿${toArabicIndicDigits(seg.ayah.aya)}﴾` : '⋯'}
+                    </span>
+                  </p>
+                  {seg.translationText.trim() && (
+                    <p
+                      dir={isRtlTranslation ? 'rtl' : 'ltr'}
+                      className={`mt-1.5 text-sm leading-relaxed ${theme.muted}`}
+                    >
+                      {seg.translationText}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className={`pt-2 shrink-0 text-center text-[10px] font-medium truncate ${theme.muted}`}>
+          {snap.pageDisplay}
+        </div>
+      </div>
+    </div>
+  );
 
   if (typeof document === 'undefined') return null;
 
@@ -1081,7 +1589,13 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
             aria-label={s.paperTone}
             className={`min-h-[36px] min-w-[34px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer ${theme.btnHover}`}
           >
-            {tone === 'night' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            {tone === 'night' ? (
+              <Moon className="w-4 h-4" />
+            ) : tone === 'sepia' ? (
+              <Sunset className="w-4 h-4" />
+            ) : (
+              <Sun className="w-4 h-4" />
+            )}
           </button>
 
           <button
@@ -1141,13 +1655,43 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
 
         {/* Ornamental Printed Mushaf Page Sheet — STRICTLY NO VERTICAL SCROLL */}
         <article
-          style={{
-            transform: isDragging ? `translateX(${dragOffsetX}px)` : undefined,
-          }}
-          className={`relative w-full max-w-2xl lg:max-w-3xl h-full overflow-hidden rounded-2xl border-2 shadow-xl shadow-black/12 p-1.5 sm:p-2.5 flex flex-col transition-all ${
-            isDragging ? 'duration-0' : 'duration-200'
-          } ${theme.paper} ${theme.outerBorder} ${animClass}`}
+          ref={articleRef}
+          className={`relative w-full max-w-2xl lg:max-w-3xl h-full overflow-hidden rounded-2xl border-2 shadow-xl shadow-black/14 p-1.5 sm:p-2.5 flex flex-col ${theme.paper} ${theme.outerBorder}`}
         >
+          {/* Real-time adjacent-page underleaf shown strictly during interactive touch drag */}
+          {curlSession?.mode === 'drag' && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 z-20 rounded-2xl border-2 p-1.5 sm:p-2.5 flex flex-col overflow-hidden ${theme.outerBorder}`}
+              style={{ backgroundColor: theme.paperSolidHex }}
+            >
+              {curlSession.underleaf ? (
+                renderPageSnapshotSheet(curlSession.underleaf)
+              ) : (
+                <div className={`flex-1 rounded-xl border ${theme.innerBorder}`} />
+              )}
+            </div>
+          )}
+
+          {/* Exact perpendicular-bisector real-paper corner curl overlay (zero gap, zero ghosting, zero mirrored Arabic) */}
+          {curlSession && (
+            <PaperCurlOverlay
+              key={`curl-${curlSession.seq}`}
+              ref={curlOverlayRef}
+              idPrefix={`mushaf-curl-${curlSession.seq}`}
+              tone={tone}
+              paperSolidHex={theme.paperSolidHex}
+              outerBorderClass={theme.outerBorder}
+              frontContent={renderPageSnapshotSheet(curlSession.snapshot)}
+            />
+          )}
+
+          {/* Subtle inner book-spine crease shadow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden sm:block absolute inset-y-2 end-0 w-4 z-10 bg-gradient-to-l from-black/[0.06] to-transparent"
+          />
+
           {/* Classic Bookmark Ribbon Marker hanging down from top edge */}
           {isMarkerOnCurrentPage && (
             <div
@@ -1222,8 +1766,11 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
                   </div>
                 )}
 
-                {/* Exact-Fit Page Body (Zero Vertical Scroll!) */}
-                <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-start">
+                {/* Exact-Fit Page Body (Zero Vertical Scroll — calm text opacity settle on turn, zero distortion) */}
+                <div
+                  key={`page-body-${surah}-${pageIndex}`}
+                  className="flex-1 min-h-0 overflow-hidden flex flex-col justify-start animate-book-text-reveal"
+                >
                   {!showTranslation ? (
                     <div
                       dir="rtl"
@@ -1243,9 +1790,12 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
                         return (
                           <span
                             key={seg.key}
-                            className={`inline rounded-md transition-colors ${
-                              isRecitedAyah && !hasWordLevelHighlight
-                                ? 'bg-emerald-500/15'
+                            className={`inline rounded-md transition-colors duration-150 ${
+                              isRecitedAyah &&
+                              highlightLevel !== 'off' &&
+                              !hasWordLevelHighlight &&
+                              !playerSnap?.track?.isContinuousSurah
+                                ? 'bg-amber-400/12 dark:bg-amber-200/10'
                                 : ''
                             }`}
                           >
@@ -1308,8 +1858,8 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
                             } ${
                               isRecitedAyah
                                 ? hasWordLevelHighlight
-                                  ? 'rounded-xl p-2 -mx-2 bg-emerald-500/8'
-                                  : 'rounded-xl p-2 -mx-2 bg-emerald-500/15'
+                                  ? 'rounded-xl p-2 -mx-2 bg-amber-400/5 dark:bg-amber-200/5'
+                                  : 'rounded-xl p-2 -mx-2 bg-amber-400/12 dark:bg-amber-200/10'
                                 : isMarkedAyah
                                 ? 'rounded-xl p-2 -mx-2 ' + theme.markerHighlight
                                 : ''
@@ -1373,7 +1923,10 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
                 </div>
 
                 {/* Tiny Bottom In-Page Reference (Reserved height inside frame) */}
-                <div className={`pt-2 shrink-0 text-center text-[10px] font-medium ${theme.muted}`}>
+                <div
+                  className={`pt-2 shrink-0 text-center text-[10px] font-medium truncate ${theme.muted}`}
+                  title={s.pageDisclaimer}
+                >
                   {pageDisplay}
                 </div>
               </div>
@@ -1568,73 +2121,184 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
         )}
       </div>
 
-      {/* Slim Active Audio Recitation Bar (visible when audio is loaded for this Surah) */}
-      {isThisSurahAudioActive && playerSnap && (
+      {/* Stable Reserved Recitation Dock (fixed height prevents 122 -> 136 page-count jumps when audio starts!) */}
+      {(controlsVisible || isThisSurahAudioActive) && (
         <div
-          className={`relative z-20 border-t px-2.5 sm:px-4 h-10 flex items-center justify-between gap-2 text-xs shrink-0 ${theme.chrome}`}
+          className={`relative z-20 border-t px-2.5 sm:px-4 h-[72px] flex flex-col justify-center gap-1 text-xs shrink-0 transition-colors ${theme.chrome}`}
         >
-          <button
-            type="button"
-            onClick={handleHeaderAudioToggle}
-            aria-label={isThisSurahPlaying ? s.pauseAudio : s.playAudio}
-            className="w-7 h-7 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            {isThisSurahPlaying ? (
-              <Pause className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5 fill-current ms-0.5" />
-            )}
-          </button>
+          {isThisSurahAudioActive && playerSnap ? (
+            <>
+              {/* Row 1: Play/Pause | Ayah Anchor | Full Reciter Select | Buffering/Error | Stop */}
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleHeaderAudioToggle}
+                  aria-label={isThisSurahPlaying ? s.pauseAudio : s.playAudio}
+                  className="w-8 h-8 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  {playerSnap.isLoading || playerSnap.isBuffering ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isThisSurahPlaying ? (
+                    <Pause className="w-3.5 h-3.5" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current ms-0.5" />
+                  )}
+                </button>
 
-          <span className="font-semibold tabular-nums shrink-0">
-            {localizeDigits(
-              `${surah}:${playerSnap.track?.aya || 1}`,
-              language,
-              useLocalDigits
-            )}
-          </span>
+                <span className="font-bold tabular-nums shrink-0 text-[11px] sm:text-xs">
+                  {localizeDigits(
+                    `${surah}:${activePlayingAyah || playerSnap.track?.aya || firstAyahOnPage}`,
+                    language,
+                    useLocalDigits
+                  )}
+                </span>
 
-          <div className="flex-1 h-1 rounded-full bg-current/15 overflow-hidden min-w-[40px]">
-            <div
-              className="h-full bg-emerald-600 transition-all duration-300"
-              style={{
-                width: `${Math.min(
-                  100,
-                  playerSnap.duration > 0
-                    ? Math.round((playerSnap.currentTime / playerSnap.duration) * 100)
-                    : 0
-                )}%`,
-              }}
-            />
-          </div>
+                <select
+                  aria-label={s.reciterLabel}
+                  value={reciterId}
+                  onChange={(e) => {
+                    const nextRec = e.target.value;
+                    const anchor = activePlayingAyah || playerSnap.track?.aya || firstAyahOnPage;
+                    setReciterId(nextRec);
+                    onReciterChange?.(nextRec);
+                    void handlePlayFromAyah(anchor, nextRec);
+                  }}
+                  className="flex-1 min-w-0 bg-transparent text-[11px] sm:text-xs font-medium truncate focus:outline-none cursor-pointer"
+                >
+                  {VERIFIED_ARABIC_RECITERS.map((r) => (
+                    <option key={r.id} value={r.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                      {language === 'ar' ? r.nameAr : r.name}
+                    </option>
+                  ))}
+                </select>
 
-          <select
-            aria-label={s.reciterLabel}
-            value={reciterId}
-            onChange={(e) => {
-              const nextRec = e.target.value;
-              setReciterId(nextRec);
-              onReciterChange?.(nextRec);
-              void handlePlayFromAyah(playerSnap.track?.aya || firstAyahOnPage, nextRec);
-            }}
-            className="bg-transparent text-[11px] font-medium max-w-[112px] sm:max-w-[160px] truncate focus:outline-none cursor-pointer"
-          >
-            {VERIFIED_ARABIC_RECITERS.map((r) => (
-              <option key={r.id} value={r.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-                {language === 'ar' ? r.nameAr : r.name}
-              </option>
-            ))}
-          </select>
+                {playerSnap.error ? (
+                  <button
+                    type="button"
+                    onClick={() => void audioPlayer.retryCurrent()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-600/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0 cursor-pointer"
+                    title={s.audioUnavailable}
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>{s.retry}</span>
+                  </button>
+                ) : playerSnap.isBuffering || playerSnap.isLoading ? (
+                  <span className={`text-[10px] font-medium shrink-0 ${theme.muted}`}>
+                    {s.loadingSurah.split(' ')[0]}…
+                  </span>
+                ) : null}
 
-          <button
-            type="button"
-            onClick={() => audioPlayer.stop()}
-            aria-label={s.stopAudio}
-            title={s.stopAudio}
-            className={`p-1 rounded-lg cursor-pointer shrink-0 ${theme.btnHover}`}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+                <button
+                  type="button"
+                  onClick={() => audioPlayer.close()}
+                  aria-label={s.stopAudio}
+                  title={s.stopAudio}
+                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer shrink-0 ${theme.btnHover}`}
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                </button>
+              </div>
+
+              {/* Row 2: Page-Local Elapsed | Page-Local Seek Scrubber | Page-Local Duration (or --:-- while loading/unavailable) */}
+              {(() => {
+                const rawCurrentSec = audioPlayer.isSeekPending()
+                  ? audioPlayer.getPendingSeekSec() ?? playerSnap.currentTime
+                  : playerSnap.currentTime;
+                const isTts = playerSnap.track?.kind === 'tts_reading';
+                if (isContinuousSyncedTrack) {
+                  const localTotal = pageBounds ? pageBounds.durationSec : 0;
+                  const localElapsed = pageBounds
+                    ? clampLocalPageElapsed(rawCurrentSec, pageBounds)
+                    : 0;
+                  return (
+                    <div className="flex items-center gap-2 min-w-0" dir="ltr">
+                      <span className={`font-mono text-[10px] tabular-nums shrink-0 ${theme.muted}`}>
+                        {formatPlaybackTime(localElapsed, false)}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={localTotal > 0 ? localTotal : 0}
+                        step={0.1}
+                        disabled={!pageBounds || localTotal <= 0 || isTts}
+                        value={localTotal > 0 ? localElapsed : 0}
+                        onChange={(e) => {
+                          if (!pageBounds) return;
+                          audioPlayer.seek(localElapsedToGlobalSeek(Number(e.target.value), pageBounds));
+                        }}
+                        aria-label={`${s.pageLabel} ${pageIndex + 1} · ${s.playAudio}`}
+                        className="flex-1 h-1.5 accent-amber-600 dark:accent-amber-300 cursor-pointer disabled:opacity-40"
+                      />
+                      <span className={`font-mono text-[10px] tabular-nums shrink-0 ${theme.muted}`}>
+                        {pageBounds ? formatPlaybackTime(localTotal, true) : '--:--'}
+                      </span>
+                    </div>
+                  );
+                }
+                // Non-continuous per-ayah audio (EveryAyah / TTS): display exact active-ayah timing only (never fake page sum!)
+                return (
+                  <div className="flex items-center gap-2 min-w-0" dir="ltr">
+                    <span className={`font-mono text-[10px] tabular-nums shrink-0 ${theme.muted}`}>
+                      {formatPlaybackTime(playerSnap.currentTime, false)}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={playerSnap.duration > 0 ? playerSnap.duration : 0}
+                      step={0.1}
+                      disabled={playerSnap.duration <= 0 || isTts}
+                      value={
+                        playerSnap.duration > 0
+                          ? Math.min(playerSnap.currentTime, playerSnap.duration)
+                          : 0
+                      }
+                      onChange={(e) => audioPlayer.seek(Number(e.target.value))}
+                      aria-label={`${s.playAudio} ${surah}:${activePlayingAyah || playerSnap.track?.aya || 1}`}
+                      className="flex-1 h-1.5 accent-amber-600 dark:accent-amber-300 cursor-pointer disabled:opacity-40"
+                    />
+                    <span className={`font-mono text-[10px] tabular-nums shrink-0 ${theme.muted}`}>
+                      {formatPlaybackTime(playerSnap.duration, true)}
+                    </span>
+                  </div>
+                );
+              })()}
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => void handlePlayFromAyah(firstAyahOnPage)}
+                disabled={audioBusy || loading}
+                className="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                {audioBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                )}
+                <span className="tabular-nums">
+                  {s.playFromAyah} · {localizeDigits(`${surah}:${firstAyahOnPage}`, language, useLocalDigits)}
+                </span>
+              </button>
+
+              <select
+                aria-label={s.reciterLabel}
+                value={reciterId}
+                onChange={(e) => {
+                  const nextRec = e.target.value;
+                  setReciterId(nextRec);
+                  onReciterChange?.(nextRec);
+                }}
+                className="flex-1 min-w-0 max-w-[240px] bg-transparent text-[11px] sm:text-xs font-medium text-end truncate focus:outline-none cursor-pointer"
+              >
+                {VERIFIED_ARABIC_RECITERS.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                    {language === 'ar' ? r.nameAr : r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       )}
 
@@ -1669,6 +2333,23 @@ export const QuranPaperReader: React.FC<QuranPaperReaderProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Explicit Auto-Page-Turn toggle during continuous recitation */}
+          <button
+            type="button"
+            onClick={handleToggleAutoPageTurn}
+            aria-pressed={autoPageTurn}
+            aria-label={autoPageTurn ? s.autoPageTurnOn : s.autoPageTurnOff}
+            title={autoPageTurn ? s.autoPageTurnOn : s.autoPageTurnOff}
+            className={`px-2 py-1 min-h-[30px] rounded-lg border text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              autoPageTurn
+                ? 'bg-emerald-700/15 border-emerald-600/35 text-emerald-800 dark:text-emerald-300'
+                : 'border-current/15 opacity-70 hover:opacity-100'
+            }`}
+          >
+            <BookOpen className="w-3 h-3 shrink-0" />
+            <span className="hidden sm:inline">{s.autoPageTurn}</span>
+          </button>
+
           {markerElsewhere && marker && (
             <button
               type="button"

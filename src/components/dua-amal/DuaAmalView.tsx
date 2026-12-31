@@ -6,7 +6,6 @@ import {
   GraduationCap,
   LayoutGrid,
   List,
-  Play,
   Repeat,
   Search,
   SlidersHorizontal,
@@ -194,13 +193,6 @@ export const DuaAmalView: React.FC = () => {
     },
   ];
 
-  // Keep one clean, non-redundant routine strip (no duplicate "After Salah" right beside Post-Salah quick button)
-  const routines: Array<{ id: DuaRoutineId; label: string }> = [
-    { id: 'morning', label: ds.routineMorning },
-    { id: 'evening', label: ds.routineEvening },
-    { id: 'bedtime', label: ds.routineBedtime },
-  ];
-
   const activeCategoryMeta = selectedCategoryId ? getDuaCategoryMeta(selectedCategoryId) : undefined;
   const resetAllFilters = () => {
     setSelectedCategoryId(null);
@@ -216,7 +208,7 @@ export const DuaAmalView: React.FC = () => {
       style={{ paddingBottom: 'calc(var(--player-offset, 0px) + 5.5rem)' }}
     >
       {/* Single Clean Sticky Header: 4 Tabs + 1 Optional Search Trigger (zero duplicate Saved button) */}
-      <div className="sticky top-12 sm:top-14 z-20 -mx-4 px-3 sm:px-4 py-1.5 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70 space-y-1.5">
+      <div className="sticky top-12 sm:top-14 z-20 -mx-3 sm:-mx-5 px-3 sm:px-5 py-2 bg-[#f7f5f0]/95 dark:bg-[#08100f]/95 backdrop-blur-md border-b border-[#e6e1d6]/70 dark:border-[#1d2b27]/70 space-y-2">
         <div className="flex items-center gap-1.5">
           <h1 className="sr-only">{t.navDuaAmal}</h1>
           <div
@@ -237,7 +229,7 @@ export const DuaAmalView: React.FC = () => {
                     setActiveTab(tab.id);
                     if (tab.id !== 'duas') setSearchOpen(false);
                   }}
-                  className={`min-h-[34px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap truncate ${
+                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 tap-press cursor-pointer whitespace-nowrap truncate ${
                     isActive
                       ? 'bg-emerald-800 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -254,7 +246,7 @@ export const DuaAmalView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
-              className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors shrink-0 ${
+              className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border cursor-pointer tap-press shrink-0 ${
                 searchOpen || searchQuery
                   ? 'bg-emerald-800 text-white border-emerald-700'
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
@@ -269,7 +261,7 @@ export const DuaAmalView: React.FC = () => {
 
         {/* Inline Expandable Search Bar (Duas Tab) */}
         {activeTab === 'duas' && (searchOpen || searchQuery) && (
-          <div className="relative">
+          <div className="relative animate-soft-fade">
             <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -296,64 +288,7 @@ export const DuaAmalView: React.FC = () => {
       {/* ===== TAB 1: DUAS ===== */}
       {activeTab === 'duas' && (
         <div className="space-y-3">
-          {/* Clean Single-Row Quick Actions (only on top-level Categories view) */}
-          {!isFilteredListView && (
-            <div className="flex items-center gap-1.5">
-              <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                <button
-                  type="button"
-                  onClick={handleStartPostSalah}
-                  className="min-h-[32px] px-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  title={ds.postSalahQuickSub}
-                >
-                  <Play className="w-2.5 h-2.5 fill-current shrink-0" />
-                  <span>{ds.routinePostSalah}</span>
-                </button>
-
-                {routines.map((rt) => (
-                  <button
-                    key={rt.id}
-                    type="button"
-                    onClick={() => setSelectedRoutine(rt.id)}
-                    className="min-h-[32px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500/60 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                  >
-                    {rt.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggleViewMode('grid')}
-                  className={`min-h-[26px] min-w-[26px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
-                    viewMode === 'grid'
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500'
-                  }`}
-                  aria-label={ds.gridView}
-                  title={ds.gridView}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleViewMode('list')}
-                  className={`min-h-[26px] min-w-[26px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
-                    viewMode === 'list'
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500'
-                  }`}
-                  aria-label={ds.listView}
-                  title={ds.listView}
-                >
-                  <List className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Filtered Dua List View OR Category Grid */}
+          {/* Filtered Dua List View OR 5-Group Drill-In / Desktop Rail */}
           {isFilteredListView ? (
             <div className="space-y-2.5">
               {/* Single-row list header: Back + Title/Count + Collapsible Filter button */}
@@ -497,6 +432,38 @@ export const DuaAmalView: React.FC = () => {
               useLocalDigits={accessibilityPrefs.localizedNumerals}
               isLargeText={isLargeText}
               onSelect={(id) => setSelectedCategoryId(id)}
+              onSelectRoutine={(rtId) => setSelectedRoutine(rtId)}
+              onStartPostSalah={handleStartPostSalah}
+              viewToggleSlot={
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleViewMode('grid')}
+                    className={`min-h-[34px] min-w-[34px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
+                      viewMode === 'grid'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500'
+                    }`}
+                    aria-label={ds.gridView}
+                    title={ds.gridView}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleViewMode('list')}
+                    className={`min-h-[34px] min-w-[34px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
+                      viewMode === 'list'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500'
+                    }`}
+                    aria-label={ds.listView}
+                    title={ds.listView}
+                  >
+                    <List className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              }
             />
           )}
         </div>

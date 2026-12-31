@@ -32,6 +32,191 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script type="text/javascript">
+      // Apply saved theme & accessibility classes before first paint to prevent any white/black flash
+      (function() {
+        try {
+          var raw = localStorage.getItem('salah_a11y_prefs');
+          var prefs = raw ? JSON.parse(raw) : {};
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var mode = prefs.theme;
+          var palette = mode === 'dark' ? 'dark' : mode === 'dim' ? 'dim' : mode === 'light' ? 'light' : (prefersDark ? 'dark' : 'light');
+          var root = document.documentElement;
+          if (palette === 'dark') root.classList.add('dark');
+          if (palette === 'dim') root.classList.add('dim');
+          root.setAttribute('data-theme', palette);
+          root.style.colorScheme = palette === 'dark' ? 'dark' : 'light';
+          if (prefs.reducedMotion) root.classList.add('reduce-motion');
+          if (prefs.highContrast) root.classList.add('high-contrast');
+          if (prefs.easyMode) root.classList.add('easy-mode');
+        } catch (e) {}
+      }());
+    </script>
+    <style id="app-splash-style">
+      html, body {
+        background-color: #f7f5f0;
+        color: #131b19;
+        color-scheme: light;
+      }
+      html.dim, html.dim body {
+        background-color: #ede0c8;
+        color: #2a2015;
+        color-scheme: light;
+      }
+      html.dark, html.dark body {
+        background-color: #08100f;
+        color: #eef2f0;
+        color-scheme: dark;
+      }
+      #app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background-color: #f7f5f0;
+        background-image: radial-gradient(circle at 50% 42%, rgba(6, 95, 70, 0.055), transparent 62%);
+        color: #064e3b;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        opacity: 1;
+        transform: scale(1);
+        transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: auto;
+      }
+      html.dim #app-splash {
+        background-color: #ede0c8;
+        background-image: radial-gradient(circle at 50% 42%, rgba(11, 93, 71, 0.06), transparent 62%);
+        color: #2a2015;
+      }
+      html.dark #app-splash {
+        background-color: #08100f;
+        background-image: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.08), transparent 62%);
+        color: #ecfdf5;
+      }
+      #app-splash.splash-exit {
+        opacity: 0;
+        transform: scale(0.985);
+        pointer-events: none;
+      }
+      .splash-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        animation: splashEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .splash-emblem {
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        box-shadow: 0 14px 32px -12px rgba(6, 78, 59, 0.38);
+      }
+      html.dark .splash-emblem {
+        box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.7);
+      }
+      .splash-title {
+        margin-top: 14px;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      .splash-track {
+        margin-top: 16px;
+        width: 96px;
+        height: 2.5px;
+        border-radius: 9999px;
+        background: rgba(6, 78, 59, 0.12);
+        overflow: hidden;
+        position: relative;
+        transition: opacity 180ms ease;
+      }
+      html.dark .splash-track {
+        background: rgba(148, 163, 184, 0.2);
+      }
+      .splash-bar {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 42%;
+        border-radius: 9999px;
+        background: #059669;
+        animation: splashSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      html.dark .splash-bar {
+        background: #34d399;
+      }
+      #app-splash.splash-exit .splash-track {
+        opacity: 0;
+      }
+      #app-splash-recovery {
+        display: none;
+        margin-top: 20px;
+        max-width: 280px;
+        text-align: center;
+      }
+      #app-splash.splash-stalled .splash-track {
+        display: none;
+      }
+      #app-splash.splash-stalled #app-splash-recovery {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        animation: splashEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .splash-recovery-msg {
+        font-size: 13px;
+        line-height: 1.5;
+        color: #475569;
+        margin: 0;
+      }
+      html.dark .splash-recovery-msg {
+        color: #94a3b8;
+      }
+      .splash-recovery-btn {
+        appearance: none;
+        border: 0;
+        border-radius: 12px;
+        background: #065f46;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 10px 20px;
+        min-height: 40px;
+        cursor: pointer;
+      }
+      html.dark .splash-recovery-btn {
+        background: #059669;
+      }
+      @keyframes splashEnter {
+        from { opacity: 0; transform: scale(0.96) translateY(4px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      @keyframes splashSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(260%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash-inner, .splash-bar, #app-splash.splash-stalled #app-splash-recovery {
+          animation: none !important;
+        }
+        #app-splash, .splash-track {
+          transition-duration: 0.01ms !important;
+        }
+      }
+      html.reduce-motion .splash-inner,
+      html.reduce-motion .splash-bar,
+      html.reduce-motion #app-splash.splash-stalled #app-splash-recovery {
+        animation: none !important;
+      }
+      html.reduce-motion #app-splash,
+      html.reduce-motion .splash-track {
+        transition-duration: 0.01ms !important;
+      }
+    </style>
+    <noscript><style>#app-splash{display:none!important}</style></noscript>
+    <script type="text/javascript">
       // Single Page Apps for GitHub Pages: decode SPA redirect
       (function(l) {
         if (l.search[1] === '/' ) {
@@ -45,8 +230,62 @@
       }(window.location));
     </script>
   </head>
-  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
+  <body class="bg-[#f7f5f0] dark:bg-[#08100f] text-[#131b19] dark:text-[#eef2f0] antialiased selection:bg-emerald-500/20 selection:text-emerald-800 dark:selection:text-emerald-300">
     <div id="root"></div>
+    <div id="app-splash" aria-hidden="true">
+      <div class="splash-inner">
+        <svg class="splash-emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="68" height="68" aria-hidden="true">
+          <defs>
+            <linearGradient id="splash-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#064e3b" />
+              <stop offset="100%" stop-color="#022c22" />
+            </linearGradient>
+            <linearGradient id="splash-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fbbf24" />
+              <stop offset="100%" stop-color="#d97706" />
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="128" fill="url(#splash-bg)" />
+          <circle cx="256" cy="256" r="190" stroke="url(#splash-gold)" stroke-width="6" fill="none" opacity="0.4" stroke-dasharray="12 8" />
+          <circle cx="256" cy="256" r="170" stroke="url(#splash-gold)" stroke-width="2" fill="none" opacity="0.6" />
+          <path d="M 285 140 A 120 120 0 1 0 350 340 A 95 95 0 1 1 285 140 Z" fill="url(#splash-gold)" />
+          <polygon points="340,195 348,212 367,212 352,223 357,240 340,229 323,240 328,223 313,212 332,212" fill="url(#splash-gold)" />
+          <circle cx="256" cy="270" r="7" fill="url(#splash-gold)" />
+          <line x1="256" y1="270" x2="256" y2="210" stroke="url(#splash-gold)" stroke-width="6" stroke-linecap="round" />
+          <line x1="256" y1="270" x2="295" y2="280" stroke="url(#splash-gold)" stroke-width="5" stroke-linecap="round" />
+        </svg>
+        <span class="splash-title">Prayer Clock</span>
+      </div>
+      <div class="splash-track" role="presentation">
+        <div class="splash-bar"></div>
+      </div>
+      <div id="app-splash-recovery" role="alert">
+        <p class="splash-recovery-msg" id="app-splash-msg">Connection looks slow or offline. Please retry to open the app.</p>
+        <button type="button" class="splash-recovery-btn" onclick="window.location.reload()">Reload</button>
+      </div>
+    </div>
+    <script type="text/javascript">
+      // Non-intrusive startup recovery if cold boot stalls or fails offline before React mounts
+      (function() {
+        var revealRecovery = function() {
+          if (window.__PRAYER_CLOCK_READY__) return;
+          var splash = document.getElementById('app-splash');
+          if (!splash) return;
+          splash.removeAttribute('aria-hidden');
+          splash.classList.add('splash-stalled');
+          if (navigator && navigator.onLine === false) {
+            var msg = document.getElementById('app-splash-msg');
+            if (msg) msg.textContent = 'You appear to be offline. Reconnect and reload to start.';
+          }
+        };
+        window.__PRAYER_CLOCK_BOOT_TIMER__ = window.setTimeout(revealRecovery, 7000);
+        window.addEventListener('error', function(e) {
+          if (!window.__PRAYER_CLOCK_READY__ && e && e.target && e.target.tagName === 'SCRIPT') {
+            revealRecovery();
+          }
+        }, true);
+      }());
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

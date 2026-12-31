@@ -16,6 +16,10 @@ import { DailyPrayerTimes, HistoricalEvent } from '../../types';
 import { EventDetailModal } from './EventDetailModal';
 import { MonthlyTimetable } from './MonthlyTimetable';
 import { RamadanMode } from './RamadanMode';
+import {
+  SPECIAL_OCCASION_STRINGS,
+  computeEidPrayerWindow,
+} from '../../services/prayer/special-occasion-service';
 
 type CalendarSubMode = 'grid' | 'timetable' | 'ramadan';
 
@@ -134,9 +138,23 @@ export const CalendarView: React.FC = () => {
 
   const selectedEvent = selectedSchedule ? getEventForDay(selectedDayNumber) : null;
   const locToday = getNowInTimezone(activeLocation.timezone);
+  const sp = SPECIAL_OCCASION_STRINGS[language] || SPECIAL_OCCASION_STRINGS.en;
+  const selectedEidWindow =
+    selectedSchedule &&
+    selectedEvent &&
+    (selectedEvent.id === 'eid_al_fitr' || selectedEvent.id === 'eid_al_adha')
+      ? computeEidPrayerWindow(
+          selectedSchedule,
+          new Date(year, month - 1, selectedDayNumber, 0, 0, 0),
+          selectedEvent.id
+        )
+      : null;
 
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, 7 + i))
+  );
+  const weekdayNamesNarrow = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(2024, 0, 7 + i))
   );
   const monthHeaderLabel = new Intl.DateTimeFormat(locale, { month: 'long' }).format(viewDate);
 
@@ -164,48 +182,48 @@ export const CalendarView: React.FC = () => {
       </div>
 
       {/* View Sub-Mode Switcher */}
-      <div className="flex items-center justify-between gap-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl" role="tablist">
+      <div className="flex items-center justify-between gap-1 p-1 bg-[#ede8de] dark:bg-[#13201d] rounded-xl" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={subMode === 'grid'}
           onClick={() => setSubMode('grid')}
-          className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+          className={`flex-1 min-h-[42px] px-1.5 flex items-center justify-center gap-1 py-2 text-[11px] sm:text-xs font-semibold rounded-lg tap-press cursor-pointer truncate ${
             subMode === 'grid'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#0f1715] text-[#131b19] dark:text-white shadow-xs'
+              : 'text-[#57635f] dark:text-[#9aa8a3] hover:text-[#131b19] dark:hover:text-white'
           }`}
         >
-          <CalendarIcon className="w-3.5 h-3.5" />
-          <span>{t.calendarView}</span>
+          <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{t.calendarView}</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={subMode === 'timetable'}
           onClick={() => setSubMode('timetable')}
-          className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+          className={`flex-1 min-h-[42px] px-1.5 flex items-center justify-center gap-1 py-2 text-[11px] sm:text-xs font-semibold rounded-lg tap-press cursor-pointer truncate ${
             subMode === 'timetable'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#0f1715] text-[#131b19] dark:text-white shadow-xs'
+              : 'text-[#57635f] dark:text-[#9aa8a3] hover:text-[#131b19] dark:hover:text-white'
           }`}
         >
-          <Table className="w-3.5 h-3.5" />
-          <span>{t.monthlyTimetable}</span>
+          <Table className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{t.monthlyTimetable}</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={subMode === 'ramadan'}
           onClick={() => setSubMode('ramadan')}
-          className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+          className={`flex-1 min-h-[42px] px-1.5 flex items-center justify-center gap-1 py-2 text-[11px] sm:text-xs font-semibold rounded-lg tap-press cursor-pointer truncate ${
             subMode === 'ramadan'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#0f1715] text-[#131b19] dark:text-white shadow-xs'
+              : 'text-[#57635f] dark:text-[#9aa8a3] hover:text-[#131b19] dark:hover:text-white'
           }`}
         >
-          <Moon className="w-3.5 h-3.5" />
-          <span>{t.ramadanMode}</span>
+          <Moon className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{t.ramadanMode}</span>
         </button>
       </div>
 
@@ -253,18 +271,18 @@ export const CalendarView: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span className="whitespace-nowrap">{t.moonSightingAdjustment}:</span>
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+            <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs text-[#57635f] dark:text-[#9aa8a3]">
+              <span className="text-[11px] sm:text-xs font-medium">{t.moonSightingAdjustment}:</span>
+              <div className="flex items-center gap-0.5 bg-[#ede8de] dark:bg-[#13201d] p-0.5 rounded-lg">
                 {[-2, -1, 0, 1, 2].map((offset) => (
                   <button
                     key={offset}
                     type="button"
                     onClick={() => updatePrayerSettings({ hijriOffsetDays: offset })}
-                    className={`min-h-[34px] px-2.5 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[36px] min-w-[36px] px-2 py-0.5 rounded-md text-[11px] font-semibold tap-press cursor-pointer ${
                       prayerSettings.hijriOffsetDays === offset
                         ? 'bg-emerald-700 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'text-[#57635f] dark:text-[#9aa8a3] hover:text-[#131b19] dark:hover:text-white'
                     }`}
                   >
                     {offset > 0 ? `+${fmtNum(offset)}` : fmtNum(offset)}
@@ -274,19 +292,20 @@ export const CalendarView: React.FC = () => {
             </div>
           </div>
 
-          {/* Gregorian-First Calendar Grid */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-            <div className="grid grid-cols-7 gap-1 text-center font-semibold text-xs text-slate-500 dark:text-slate-400 pb-2 border-b border-slate-100 dark:border-slate-800">
+          {/* Gregorian-First Calendar Grid (responsive 320px–desktop with crisp Hijri day) */}
+          <div className="p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center font-semibold text-[11px] sm:text-xs text-[#57635f] dark:text-[#9aa8a3] pb-2 border-b border-[#ece7dc] dark:border-[#1d2b27]">
               {weekdayNames.map((d, idx) => (
                 <div key={idx} className="py-1 truncate">
-                  {d}
+                  <span className="sm:hidden" aria-label={d}>{weekdayNamesNarrow[idx]}</span>
+                  <span className="hidden sm:inline">{d}</span>
                 </div>
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pt-2">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5 pt-2">
               {Array.from({ length: firstDayWeekday }).map((_, i) => (
-                <div key={`empty-${i}`} className="min-h-[60px] sm:min-h-[76px] rounded-xl bg-slate-50/40 dark:bg-slate-950/20" />
+                <div key={`empty-${i}`} className="min-h-[50px] sm:min-h-[74px] rounded-xl bg-[#f4f0e8]/55 dark:bg-[#13201d]/30" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -305,37 +324,42 @@ export const CalendarView: React.FC = () => {
                     key={dayNum}
                     type="button"
                     onClick={() => setSelectedDayNumber(dayNum)}
-                    className={`min-h-[60px] sm:min-h-[76px] p-1.5 rounded-xl border flex flex-col justify-between items-center transition-colors cursor-pointer relative ${
+                    className={`min-h-[50px] sm:min-h-[74px] px-0.5 py-1.5 sm:p-1.5 rounded-xl border flex flex-col justify-between items-center tap-press cursor-pointer relative ${
                       isSelected
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 dark:border-emerald-500 ring-2 ring-emerald-500/20'
+                        ? 'bg-[#e7f3ed] dark:bg-emerald-950/60 border-emerald-600 dark:border-emerald-500 ring-2 ring-emerald-500/20'
                         : isCurrentToday
-                        ? 'bg-teal-50/50 dark:bg-teal-950/30 border-teal-400 dark:border-teal-700'
-                        : 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-[#eff7f4] dark:bg-teal-950/35 border-teal-500/60 dark:border-teal-700'
+                        : 'bg-white dark:bg-[#0f1715] border-[#f0ebe0] dark:border-[#1d2b27]/80 hover:border-[#d5cec0] dark:hover:border-[#2d403b]'
                     }`}
                   >
                     <span
-                      className={`text-sm sm:text-base font-bold font-mono tabular-nums ${
+                      className={`text-xs sm:text-base font-bold font-mono tabular-nums leading-none ${
                         isSelected
                           ? 'text-emerald-800 dark:text-emerald-300'
                           : isCurrentToday
                           ? 'text-teal-700 dark:text-teal-400 font-extrabold'
-                          : 'text-slate-900 dark:text-slate-100'
+                          : 'text-[#131b19] dark:text-[#eef2f0]'
                       }`}
                     >
                       {fmtNum(dayNum)}
                     </span>
 
                     {daySchedule?.hijriDate && (
-                      <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 tracking-tight truncate max-w-full">
-                        {fmtNum(daySchedule.hijriDate.day)} {daySchedule.hijriDate.monthNameLocalized.slice(0, 6)}
+                      <span className="text-[10px] sm:text-[11px] text-[#57635f] dark:text-[#9aa8a3] tracking-tight truncate max-w-full leading-tight">
+                        <span className="sm:hidden">{fmtNum(daySchedule.hijriDate.day)}</span>
+                        <span className="hidden sm:inline">
+                          {fmtNum(daySchedule.hijriDate.day)} {daySchedule.hijriDate.monthNameLocalized.slice(0, 6)}
+                        </span>
                       </span>
                     )}
 
-                    {event && (
+                    {event ? (
                       <span
                         className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
                         title={event.title[language] || event.title.en}
                       />
+                    ) : (
+                      <span className="w-1.5 h-1.5" aria-hidden="true" />
                     )}
                   </button>
                 );
@@ -378,6 +402,26 @@ export const CalendarView: React.FC = () => {
                     <p className="text-xs text-emerald-900/80 dark:text-emerald-200/80 mt-1 line-clamp-2">
                       {selectedEvent.description[language] || selectedEvent.description.en}
                     </p>
+                    {selectedEidWindow && (
+                      <div className="mt-2.5 pt-2 border-t border-emerald-200/80 dark:border-emerald-800/70 text-xs text-emerald-950 dark:text-emerald-100">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
+                          <span>
+                            {selectedEidWindow.kind === 'eid_al_fitr'
+                              ? sp.eidAlFitrPrayer
+                              : sp.eidAlAdhaPrayer}
+                            :
+                          </span>
+                          <span dir="ltr" className="font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
+                            {formatTimeDisplay(selectedEidWindow.startTime, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals)}
+                            {' – '}
+                            {formatTimeDisplay(selectedEidWindow.endTime, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals)}
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] text-emerald-900/75 dark:text-emerald-200/75 mt-0.5">
+                          {sp.eidWindowLabel} · {sp.eidJamaatNote}
+                        </p>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

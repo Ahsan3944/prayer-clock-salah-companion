@@ -138,6 +138,7 @@ export interface ExtraTranslations {
   // Theme & Accessibility
   themeLabel: string;
   themeLight: string;
+  themeDim: string;
   themeDark: string;
   themeSystem: string;
   textSizeLabel: string;
@@ -335,6 +336,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     whatsNewTitle: "What's New",
     themeLabel: 'Appearance Theme',
     themeLight: 'Light',
+    themeDim: 'Dim',
     themeDark: 'Dark',
     themeSystem: 'System',
     textSizeLabel: 'App Text Size',
@@ -524,6 +526,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     whatsNewTitle: 'নতুন কী এসেছে',
     themeLabel: 'থিম',
     themeLight: 'হালকা',
+    themeDim: 'উষ্ণ',
     themeDark: 'গাঢ়',
     themeSystem: 'সিস্টেম',
     textSizeLabel: 'অ্যাপের লেখার আকার',
@@ -713,6 +716,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     whatsNewTitle: 'नया क्या है',
     themeLabel: 'थीम',
     themeLight: 'हल्का',
+    themeDim: 'मद्धम',
     themeDark: 'गहरा',
     themeSystem: 'सिस्टम',
     textSizeLabel: 'टेक्स्ट आकार',
@@ -902,6 +906,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     whatsNewTitle: 'نیا کیا ہے',
     themeLabel: 'تھیم',
     themeLight: 'روشن',
+    themeDim: 'مدھم',
     themeDark: 'تاریک',
     themeSystem: 'سسٹم',
     textSizeLabel: 'تحریر کا سائز',
@@ -1091,6 +1096,7 @@ export const EXTRA_TRANSLATIONS: Record<SupportedLanguage, ExtraTranslations> = 
     whatsNewTitle: 'ما الجديد',
     themeLabel: 'المظهر',
     themeLight: 'فاتح',
+    themeDim: 'دافئ',
     themeDark: 'داكن',
     themeSystem: 'النظام',
     textSizeLabel: 'حجم النص',

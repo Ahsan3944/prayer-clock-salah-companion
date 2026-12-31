@@ -1,32 +1,118 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dim (&:where(.dim, .dim *));
 
 @layer base {
   :root {
+    color-scheme: light;
     --font-scale: 1;
     --tap-min: 44px;
     --player-offset: 0px;
-    --surface-canvas: #f8fafc;
+    --surface-canvas: #f7f5f0;
     --surface-card: #ffffff;
+    --surface-subtle: #efebe1;
+    --surface-chrome: rgba(247, 245, 240, 0.94);
+    --surface-border: #e6e1d6;
+    --ink-primary: #131b19;
+    --ink-secondary: #33403c;
+    --ink-muted: #57635f;
     --accent-primary: #065f46;
+    --accent-amber: #b45309;
+    --motion-press: 130ms;
+    --motion-fast: 170ms;
+    --motion-base: 210ms;
+    --motion-slow: 280ms;
+    --ease-out-calm: cubic-bezier(0.22, 1, 0.36, 1);
+    --skel-base: #eae6dd;
+    --skel-sheen: rgba(255, 255, 255, 0.7);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(19, 27, 25, 0.22);
+    --scrollbar-thumb-hover: rgba(19, 27, 25, 0.38);
+  }
+
+  .dim {
+    color-scheme: light;
+    --surface-canvas: #ede0c8;
+    --surface-card: #f6eddc;
+    --surface-subtle: #e5d5b7;
+    --surface-chrome: rgba(237, 224, 200, 0.94);
+    --surface-border: #d1bfa0;
+    --ink-primary: #2a2015;
+    --ink-secondary: #4a3a27;
+    --ink-muted: #665540;
+    --accent-primary: #0b5d47;
+    --accent-amber: #9a4a0c;
+    --skel-base: #e0d1b5;
+    --skel-sheen: rgba(255, 248, 232, 0.55);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(74, 58, 39, 0.28);
+    --scrollbar-thumb-hover: rgba(74, 58, 39, 0.45);
   }
 
   .dark {
-    --surface-canvas: #020617;
-    --surface-card: #0f172a;
+    color-scheme: dark;
+    --surface-canvas: #08100f;
+    --surface-card: #0f1715;
+    --surface-subtle: #15211e;
+    --surface-chrome: rgba(8, 16, 15, 0.94);
+    --surface-border: #1d2b27;
+    --ink-primary: #eef2f0;
+    --ink-secondary: #c9d5d1;
+    --ink-muted: #9aa8a3;
     --accent-primary: #34d399;
+    --accent-amber: #f59e0b;
+    --skel-base: #182320;
+    --skel-sheen: rgba(148, 163, 158, 0.14);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(154, 168, 163, 0.28);
+    --scrollbar-thumb-hover: rgba(154, 168, 163, 0.46);
   }
 
   html {
     font-size: calc(16px * var(--font-scale));
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
   body {
     background-color: var(--surface-canvas);
+    color: var(--ink-primary);
     overflow-x: hidden;
     min-height: 100dvh;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  /* Consistent theme-matched slender scrollbars across controllable overflow containers */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
   }
 
   :focus-visible {
@@ -43,6 +129,9 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+    .skel::after {
+      display: none !important;
+    }
   }
 }
 
@@ -52,6 +141,15 @@ html.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.reduce-motion {
+  scroll-behavior: auto !important;
+}
+
+html.reduce-motion .skel::after {
+  display: none !important;
 }
 
 html.easy-mode button,
@@ -61,6 +159,165 @@ html.easy-mode a[role="button"] {
 
 html.high-contrast body {
   filter: contrast(1.08);
+}
+
+/* Cohesive Dim (warm soft sepia) theme harmonization across all routes, cards, headers, and dialogs */
+html.dim .bg-white,
+html.dim .bg-\[\#ffffff\],
+html.dim .bg-\[\#fbf6ea\] {
+  background-color: #f6eddc !important;
+}
+html.dim .bg-white\/95,
+html.dim .bg-\[\#f7f5f0\]\/95,
+html.dim .bg-\[\#f7f5f0\]\/92,
+html.dim .bg-\[\#f7f5f0\]\/90 {
+  background-color: rgba(237, 224, 200, 0.94) !important;
+}
+html.dim .bg-\[\#f7f5f0\],
+html.dim .bg-\[\#f4ecdc\] {
+  background-color: #ede0c8 !important;
+}
+html.dim .bg-slate-50,
+html.dim .bg-slate-50\/80,
+html.dim .bg-\[\#f2e8d3\],
+html.dim .bg-\[\#f2efe8\] {
+  background-color: #eadbc0 !important;
+}
+html.dim .bg-slate-100,
+html.dim .bg-\[\#efebe1\] {
+  background-color: #e2d1b2 !important;
+}
+html.dim .bg-slate-200 {
+  background-color: #d6c3a0 !important;
+}
+html.dim .border-slate-100,
+html.dim .border-slate-200,
+html.dim .border-\[\#e6e1d6\],
+html.dim .border-\[\#e6e1d6\]\/70,
+html.dim .border-\[\#ece7dc\],
+html.dim .border-\[\#dfd2b7\],
+html.dim .border-\[\#e4d7bc\] {
+  border-color: #d1bfa0 !important;
+}
+html.dim .divide-\[\#ece7dc\] > :not(:first-child),
+html.dim .divide-slate-100 > :not(:first-child),
+html.dim .divide-slate-200 > :not(:first-child) {
+  border-color: #d6c5a7 !important;
+}
+html.dim .text-\[\#131b19\],
+html.dim .text-slate-900 {
+  color: #2a2015 !important;
+}
+html.dim .text-slate-800,
+html.dim .text-slate-700,
+html.dim .text-\[\#35423e\] {
+  color: #463725 !important;
+}
+html.dim .text-slate-600,
+html.dim .text-slate-500,
+html.dim .text-\[\#57635f\] {
+  color: #65533e !important;
+}
+html.dim .hover\:bg-slate-50:hover,
+html.dim .hover\:bg-slate-100:hover {
+  background-color: #e5d5b7 !important;
+}
+html.dim input:not([type="checkbox"]):not([type="radio"]),
+html.dim select,
+html.dim textarea {
+  background-color: #f9f2e4;
+  border-color: #cbb795;
+  color: #2a2015;
+}
+
+@keyframes skelSweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0.78;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Exact real-paper curl is now driven geometrically at 60fps in PaperCurlOverlay.tsx */
+@keyframes bookTextReveal {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dataReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes softFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tabPop {
+  0% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1.04);
+  }
 }
 
 @layer utilities {
@@ -80,6 +337,72 @@ html.high-contrast body {
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%);
+  }
+  [dir="rtl"] .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to left, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%);
+  }
+  .skel {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--skel-base);
+  }
+  .skel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, var(--skel-sheen) 50%, transparent 100%);
+    animation: skelSweep 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+  }
+  .animate-page-enter {
+    animation: pageEnter var(--motion-base) var(--ease-out-calm) both;
+  }
+  .animate-data-reveal {
+    animation: dataReveal var(--motion-fast) var(--ease-out-calm) both;
+  }
+  .animate-soft-fade {
+    animation: softFade var(--motion-fast) var(--ease-out-calm) both;
+  }
+  .animate-backdrop-in {
+    animation: softFade var(--motion-fast) var(--ease-out-calm) both;
+  }
+  .animate-dialog-in {
+    animation: dialogIn var(--motion-base) var(--ease-out-calm) both;
+  }
+  .animate-sheet-in {
+    animation: sheetIn var(--motion-base) var(--ease-out-calm) both;
+  }
+  .animate-toast-in {
+    animation: toastIn var(--motion-fast) var(--ease-out-calm) both;
+  }
+  .animate-tab-pop {
+    animation: tabPop var(--motion-fast) var(--ease-out-calm) both;
+  }
+  .tap-press {
+    transition:
+      transform var(--motion-press) var(--ease-out-calm),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+  .tap-press:active {
+    transform: scale(0.975);
+  }
+  .motion-switch-thumb {
+    transition: transform var(--motion-fast) var(--ease-out-calm);
+  }
+  .animate-book-text-reveal {
+    animation: none;
+  }
+  .motion-glide {
+    transition: transform var(--motion-base) var(--ease-out-calm);
   }
 }
 

@@ -11,6 +11,7 @@ import {
   PrayerReminderSettings,
   ReadingHistoryItem,
   ReportCategory,
+  ResolvedThemePalette,
   SupportedLanguage,
 } from '../types';
 import { PRESET_CITIES, presetCityToLocationProfile } from '../services/preset-cities';
@@ -43,6 +44,14 @@ import { useHashRoute } from '../hooks/useHashRoute';
 import { getDefaultQuranKeyForLanguage } from '../services/providers/quranenc-adapter';
 import { checkAndFirePrayerReminder } from '../services/prayer/reminder-service';
 import { ToastMessage } from '../components/common/Toast';
+import {
+  applyThemeToDocument,
+  getSystemPrefersDark,
+  migrateLegacyThemePrefs,
+  paletteToPaperTone,
+  resolveThemePalette,
+} from '../services/theme';
+import { savePaperTone } from '../services/navigation/paper-marker';
 
 export type ActiveTab = AppRoute | 'dua-amal';
 
@@ -68,6 +77,7 @@ interface AppContextValue {
   updateContentPrefs: (prefs: Partial<ContentLanguagePreferences>) => void;
   resetContentPrefs: () => void;
   accessibilityPrefs: AccessibilityPreferences;
+  resolvedTheme: ResolvedThemePalette;
   updateAccessibilityPrefs: (prefs: Partial<AccessibilityPreferences>) => void;
   resetAccessibilityPrefs: () => void;
   reminderSettings: PrayerReminderSettings;
@@ -234,8 +244,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     readJsonStorage('salah_content_prefs', createDefaultContentPrefs(language))
   );
 
-  const [accessibilityPrefs, setAccessibilityPrefsState] = useState<AccessibilityPreferences>(() =>
-    readJsonStorage('salah_a11y_prefs', DEFAULT_ACCESSIBILITY_PREFS)
+  const [accessibilityPrefs, setAccessibilityPrefsState] = useState<AccessibilityPreferences>(() => {
+    migrateLegacyThemePrefs();
+    return readJsonStorage('salah_a11y_prefs', DEFAULT_ACCESSIBILITY_PREFS);
+  });
+
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedThemePalette>(() =>
+    resolveThemePalette(accessibilityPrefs.theme, getSystemPrefersDark())
   );
 
   const [reminderSettings, setReminderSettingsState] = useState<PrayerReminderSettings>(() =>
@@ -308,17 +323,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  // Apply theme, text scale, easy mode, high contrast, reduced motion
+  // Apply single app-wide theme (light | dim | dark | system), text scale, easy mode, high contrast, reduced motion
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
 
     const applyTheme = (mode: AccessibilityPreferences['theme']) => {
-      const prefersDark =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-      const shouldBeDark = mode === 'dark' || (mode === 'system' && prefersDark);
-      root.classList.toggle('dark', shouldBeDark);
+      const palette = applyThemeToDocument(root, mode, getSystemPrefersDark());
+      setResolvedTheme(palette);
+      savePaperTone(paletteToPaperTone(palette));
     };
 
     applyTheme(accessibilityPrefs.theme);
@@ -634,6 +647,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateContentPrefs,
         resetContentPrefs,
         accessibilityPrefs,
+        resolvedTheme,
         updateAccessibilityPrefs,
         resetAccessibilityPrefs,
         reminderSettings,

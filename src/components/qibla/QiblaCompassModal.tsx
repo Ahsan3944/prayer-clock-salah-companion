@@ -178,9 +178,9 @@ export const QiblaCompassModal: React.FC<QiblaCompassModalProps> = ({ isOpen, on
       role="dialog"
       aria-modal="true"
       aria-label={ex.qiblaCompass}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 select-none animate-backdrop-in"
     >
-      <div className="w-full max-w-md max-h-[96vh] rounded-3xl bg-gradient-to-b from-slate-950 via-[#04231b] to-slate-950 border border-emerald-900/60 text-white shadow-2xl flex flex-col overflow-hidden relative">
+      <div className="w-full max-w-md max-h-[96vh] rounded-3xl bg-gradient-to-b from-slate-950 via-[#04231b] to-slate-950 border border-emerald-900/60 text-white shadow-2xl flex flex-col overflow-hidden relative animate-dialog-in">
         {/* Top Header */}
         <div className="p-4 border-b border-emerald-900/40 flex items-center justify-between shrink-0 bg-slate-950/70">
           <div className="flex items-center gap-2.5 min-w-0">

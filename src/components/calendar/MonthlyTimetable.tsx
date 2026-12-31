@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { CalendarTableSkeleton, DeferredReveal } from '../common/Skeletons';
 import {
   fetchOrComputeMonthSchedule,
   formatTimeDisplay,
@@ -160,7 +161,9 @@ export const MonthlyTimetable: React.FC = () => {
 
       <div className="w-full overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         {isLoading ? (
-          <div className="p-8 text-center text-xs text-slate-500">{ex.loading}</div>
+          <DeferredReveal delayMs={100}>
+            <CalendarTableSkeleton />
+          </DeferredReveal>
         ) : (
           <table className="w-full text-xs text-start">
             <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 sticky top-0">

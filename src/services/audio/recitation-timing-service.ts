@@ -127,8 +127,22 @@ export function parseAyahTimingRows(rows: unknown): AyahTimingEntry[] {
   return parsed;
 }
 
-export function parseWordTimingRows(rows: unknown): WordTimingEntry[] {
+export function parseWordTimingRows(
+  rows: unknown,
+  estimated?: unknown
+): WordTimingEntry[] {
   if (!Array.isArray(rows)) return [];
+  // Track any segments the provider explicitly marks as estimated so we never highlight guesses
+  const estimatedKeys = new Set<string>();
+  if (Array.isArray(estimated)) {
+    for (const item of estimated) {
+      if (Array.isArray(item) && item.length >= 2) {
+        estimatedKeys.add(`${item[0]}:${item[1]}`);
+      } else if (typeof item === 'number') {
+        estimatedKeys.add(`${item}`);
+      }
+    }
+  }
   const parsed: WordTimingEntry[] = [];
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 4) continue;
@@ -142,6 +156,9 @@ export function parseWordTimingRows(rows: unknown): WordTimingEntry[] {
       Number.isFinite(endMs) &&
       endMs >= startMs
     ) {
+      if (estimatedKeys.has(`${ayah}:${wordPosition}`) || estimatedKeys.has(`${ayah}`)) {
+        continue;
+      }
       parsed.push({
         ayah,
         wordPosition,
@@ -457,7 +474,7 @@ export async function fetchMp3QuranWordTimingsRange(
     const ayahQuery = startAyah === endAyah ? `${startAyah}` : `${startAyah}-${endAyah}`;
     const url = `${APP_CONFIG.apis.mp3QuranBaseUrl}/recitations/${meta.recitationCode}/surahs/${meta.surah}/word-timings?ayah=${ayahQuery}`;
     const res = await fetchJson<{
-      data?: { words?: unknown };
+      data?: { words?: unknown; estimated?: unknown };
       meta?: { catalogue_version?: number };
     }>(url, { signal, timeoutMs: 9000, maxRetries: 1 });
 
@@ -469,8 +486,10 @@ export async function fetchMp3QuranWordTimingsRange(
       return [];
     }
 
-    const parsed = parseWordTimingRows(res?.data?.words);
-    setBounded(wordCache, key, parsed);
+    const parsed = parseWordTimingRows(res?.data?.words, res?.data?.estimated);
+    if (parsed.length > 0) {
+      setBounded(wordCache, key, parsed);
+    }
     return parsed;
   } catch {
     return [];

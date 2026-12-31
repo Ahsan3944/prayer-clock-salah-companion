@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Shield,
   Sun,
+  Sunset,
   Moon,
   Monitor,
   Volume2,
@@ -20,6 +21,7 @@ import {
   Flag,
   HelpCircle,
   Info,
+  ChevronDown,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CALCULATION_METHODS } from '../../services/astronomical-engine';
@@ -70,6 +72,28 @@ export const SettingsView: React.FC = () => {
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [notifPermission, setNotifPermission] = useState(() => getNotificationPermissionState());
+  const [activeSection, setActiveSection] = useState<string>('language');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({
+    language: true,
+    appearance: true,
+    location: true,
+    quran: true,
+    reminders: true,
+    shortcuts: true,
+  });
+
+  const toggleSection = (id: string) => {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const jumpToSection = (id: string) => {
+    setActiveSection(id);
+    setExpanded((prev) => ({ ...prev, [id]: true }));
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`settings-${id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   useEffect(() => {
     const cancel = restoreScrollSnapshot('settings', { maxAttempts: 8 });
@@ -241,29 +265,133 @@ export const SettingsView: React.FC = () => {
       }`}
     >
       <span
-        className={`absolute top-1 start-1 w-5 h-5 rounded-full bg-white transition-transform ${
+        className={`absolute top-1 start-1 w-5 h-5 rounded-full bg-white shadow-xs motion-switch-thumb ${
           checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
         }`}
       />
     </button>
   );
 
-  return (
-    <div className="w-full flex flex-col gap-5 pb-24">
-      {/* 1. Language & Time Format */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <Globe className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t.selectLanguage}</h3>
-        </div>
+  const sectionTabs: Array<{ id: string; label: string; icon: React.ReactNode }> = [
+    { id: 'language', label: t.selectLanguage, icon: <Globe className="w-4 h-4 shrink-0" /> },
+    { id: 'appearance', label: ex.themeLabel, icon: <Accessibility className="w-4 h-4 shrink-0" /> },
+    { id: 'location', label: t.locationAndCalculation, icon: <MapPin className="w-4 h-4 shrink-0" /> },
+    { id: 'quran', label: ex.quranTitle, icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+    { id: 'reminders', label: ex.prayerReminders, icon: <Bell className="w-4 h-4 shrink-0" /> },
+    { id: 'shortcuts', label: ex.moreTitle, icon: <Info className="w-4 h-4 shrink-0" /> },
+  ];
 
+  const SectionHeader: React.FC<{
+    id: string;
+    icon: React.ReactNode;
+    title: string;
+    rightSlot?: React.ReactNode;
+  }> = ({ id, icon, title, rightSlot }) => {
+    const isOpen = expanded[id] !== false;
+    return (
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#ece7dc] dark:border-[#1d2b27]">
+        <button
+          type="button"
+          onClick={() => toggleSection(id)}
+          aria-expanded={isOpen}
+          className="flex items-center gap-2 text-start min-w-0 flex-1 cursor-pointer"
+        >
+          {icon}
+          <h3 className="text-sm font-bold text-[#131b19] dark:text-[#eef2f0] leading-snug">{title}</h3>
+          <ChevronDown
+            className={`w-4 h-4 text-[#57635f] shrink-0 transition-transform ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+        {rightSlot}
+      </div>
+    );
+  };
+
+  return (
+    <div className="w-full max-w-5xl mx-auto flex flex-col gap-4 pb-24">
+      <div className="px-0.5 flex items-baseline justify-between gap-2">
+        <h1 className="text-xl sm:text-2xl font-bold text-[#131b19] dark:text-[#eef2f0]">
+          {t.settingsTitle}
+        </h1>
+      </div>
+
+      {/* Mobile Sticky Category Jump Strip */}
+      <nav
+        aria-label={t.settingsTitle}
+        className="lg:hidden sticky top-12 sm:top-14 z-20 -mx-3 sm:-mx-5 px-3 sm:px-5 py-2 bg-[#f7f5f0]/95 dark:bg-[#08100f]/95 backdrop-blur-md border-b border-[#e6e1d6]/70 dark:border-[#1d2b27]/70 overflow-x-auto no-scrollbar scroll-fade-x"
+      >
+        <div className="flex items-center gap-1.5 min-w-max pe-4">
+          {sectionTabs.map((tab) => {
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={isActive ? 'location' : undefined}
+                onClick={() => jumpToSection(tab.id)}
+                className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap tap-press cursor-pointer border transition-colors ${
+                  isActive
+                    ? 'bg-emerald-800 border-emerald-800 text-white shadow-xs'
+                    : 'bg-white dark:bg-[#0f1715] border-[#e6e1d6] dark:border-[#1d2b27] text-[#35423e] dark:text-[#c7d3cf] hover:border-emerald-500/60'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Desktop Two-Pane Layout: Persistent Left Section Rail + Right Detail Cards */}
+      <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-6 lg:items-start">
+        <aside
+          aria-label={t.settingsTitle}
+          className="hidden lg:flex flex-col gap-1 sticky top-20 p-2 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs"
+        >
+          {sectionTabs.map((tab) => {
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={isActive ? 'location' : undefined}
+                onClick={() => jumpToSection(tab.id)}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 text-start transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-[#35423e] dark:text-[#c7d3cf] hover:bg-[#f4f0e8] dark:hover:bg-[#13201d]'
+                }`}
+              >
+                {tab.icon}
+                <span className="leading-snug">{tab.label}</span>
+              </button>
+            );
+          })}
+        </aside>
+
+        <div className="flex flex-col gap-4 min-w-0">
+      {/* 1. Language & Time Format */}
+      <section
+        id="settings-language"
+        className="scroll-mt-28 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-4"
+      >
+        <SectionHeader
+          id="language"
+          icon={<Globe className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+          title={t.selectLanguage}
+        />
+
+        {expanded.language !== false && (
+        <div className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {languages.map((l) => (
             <button
               key={l.code}
               type="button"
               onClick={() => setLanguage(l.code)}
-              className={`min-h-[54px] p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer ${
+              className={`min-h-[54px] p-3 rounded-xl border flex items-center justify-between tap-press cursor-pointer ${
                 language === l.code
                   ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200 font-bold'
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
@@ -289,7 +417,7 @@ export const SettingsView: React.FC = () => {
                   key={fmt}
                   type="button"
                   onClick={() => updatePrayerSettings({ timeFormat: fmt })}
-                  className={`flex-1 min-h-[38px] text-xs font-semibold rounded-lg cursor-pointer ${
+                  className={`flex-1 min-h-[38px] text-xs font-semibold rounded-lg tap-press cursor-pointer ${
                     prayerSettings.timeFormat === fmt
                       ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-500'
@@ -312,43 +440,52 @@ export const SettingsView: React.FC = () => {
             />
           </div>
         </div>
+        </div>
+        )}
       </section>
 
       {/* 2. Appearance & Accessibility */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <Accessibility className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {ex.themeLabel} & {ex.accessibilityTitle}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={resetAccessibilityPrefs}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>{ex.resetGroupDefaults}</span>
-          </button>
-        </div>
+      <section
+        id="settings-appearance"
+        className="scroll-mt-28 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-4"
+      >
+        <SectionHeader
+          id="appearance"
+          icon={<Accessibility className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+          title={`${ex.themeLabel} & ${ex.accessibilityTitle}`}
+          rightSlot={
+            <button
+              type="button"
+              onClick={resetAccessibilityPrefs}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57635f] hover:text-emerald-700 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span className="hidden sm:inline">{ex.resetGroupDefaults}</span>
+            </button>
+          }
+        />
+
+        {expanded.appearance !== false && (
+        <div className="space-y-4">
 
         {/* Theme */}
         <div>
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
             {ex.themeLabel}
           </span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: 'light' as const, label: ex.themeLight, icon: <Sun className="w-4 h-4" /> },
-              { id: 'dark' as const, label: ex.themeDark, icon: <Moon className="w-4 h-4" /> },
-              { id: 'system' as const, label: ex.themeSystem, icon: <Monitor className="w-4 h-4" /> },
+              { id: 'light' as const, label: ex.themeLight, icon: <Sun className="w-4 h-4 shrink-0" /> },
+              { id: 'dim' as const, label: ex.themeDim, icon: <Sunset className="w-4 h-4 shrink-0" /> },
+              { id: 'dark' as const, label: ex.themeDark, icon: <Moon className="w-4 h-4 shrink-0" /> },
+              { id: 'system' as const, label: ex.themeSystem, icon: <Monitor className="w-4 h-4 shrink-0" /> },
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={accessibilityPrefs.theme === item.id}
                 onClick={() => updateAccessibilityPrefs({ theme: item.id })}
-                className={`min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2 rounded-xl border text-xs font-semibold tap-press cursor-pointer ${
                   accessibilityPrefs.theme === item.id
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
@@ -379,7 +516,7 @@ export const SettingsView: React.FC = () => {
                 key={s.id}
                 type="button"
                 onClick={() => updateAccessibilityPrefs({ textScale: s.id })}
-                className={`min-h-[40px] px-1 rounded-xl border text-[11px] sm:text-xs font-semibold cursor-pointer truncate ${
+                className={`min-h-[40px] px-1 rounded-xl border text-[11px] sm:text-xs font-semibold tap-press cursor-pointer truncate ${
                   accessibilityPrefs.textScale === s.id
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
@@ -433,26 +570,33 @@ export const SettingsView: React.FC = () => {
             </div>
           ))}
         </div>
+        </div>
+        )}
       </section>
 
       {/* 3. Location & Prayer Calculations */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {t.locationAndCalculation}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={resetPrayerSettings}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>{ex.resetGroupDefaults}</span>
-          </button>
-        </div>
+      <section
+        id="settings-location"
+        className="scroll-mt-28 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-4"
+      >
+        <SectionHeader
+          id="location"
+          icon={<MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+          title={t.locationAndCalculation}
+          rightSlot={
+            <button
+              type="button"
+              onClick={resetPrayerSettings}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57635f] hover:text-emerald-700 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span className="hidden sm:inline">{ex.resetGroupDefaults}</span>
+            </button>
+          }
+        />
+
+        {expanded.location !== false && (
+        <div className="space-y-4">
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
           <div className="min-w-0">
@@ -613,24 +757,32 @@ export const SettingsView: React.FC = () => {
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
           <span>{t.refreshNow}</span>
         </button>
+        </div>
+        )}
       </section>
 
       {/* 4. Quran & Translation Preferences */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{ex.quranTitle}</h3>
-          </div>
-          <button
-            type="button"
-            onClick={resetContentPrefs}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>{ex.resetGroupDefaults}</span>
-          </button>
-        </div>
+      <section
+        id="settings-quran"
+        className="scroll-mt-28 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-4"
+      >
+        <SectionHeader
+          id="quran"
+          icon={<BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+          title={ex.quranTitle}
+          rightSlot={
+            <button
+              type="button"
+              onClick={resetContentPrefs}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57635f] hover:text-emerald-700 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span className="hidden sm:inline">{ex.resetGroupDefaults}</span>
+            </button>
+          }
+        />
+
+        {expanded.quran !== false && (
 
         <div>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
@@ -648,14 +800,22 @@ export const SettingsView: React.FC = () => {
             ))}
           </select>
         </div>
+        )}
       </section>
 
       {/* 5. Prayer Reminders & Feedback */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <Bell className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{ex.prayerReminders}</h3>
-        </div>
+      <section
+        id="settings-reminders"
+        className="scroll-mt-28 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-3"
+      >
+        <SectionHeader
+          id="reminders"
+          icon={<Bell className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+          title={ex.prayerReminders}
+        />
+
+        {expanded.reminders !== false && (
+        <div className="space-y-3">
 
         <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
           <div>
@@ -735,10 +895,15 @@ export const SettingsView: React.FC = () => {
             label={t.vibrationFeedback}
           />
         </div>
+        </div>
+        )}
       </section>
 
       {/* 6. Shortcuts: Storage, Support, Legal */}
-      <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+      <section
+        id="settings-shortcuts"
+        className="scroll-mt-28 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs divide-y divide-[#ece7dc] dark:divide-[#1d2b27] overflow-hidden"
+      >
         {[
           { icon: <Database className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: ex.downloadsTitle, onClick: () => navigate('downloads') },
           { icon: <Info className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />, label: t.aboutTitle, onClick: () => navigate('about') },
@@ -750,7 +915,7 @@ export const SettingsView: React.FC = () => {
             key={item.label}
             type="button"
             onClick={item.onClick}
-            className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
+            className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs font-semibold text-slate-900 dark:text-white tap-press cursor-pointer"
           >
             <span className="flex items-center gap-3">
               {item.icon}
@@ -760,6 +925,8 @@ export const SettingsView: React.FC = () => {
           </button>
         ))}
       </section>
+        </div>
+      </div>
     </div>
   );
 };

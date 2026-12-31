@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { TopHeader } from './components/navigation/TopHeader';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -7,25 +7,27 @@ import { HomeView } from './components/home/HomeView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Toast } from './components/common/Toast';
 import { MiniAudioPlayer } from './components/audio/MiniAudioPlayer';
+import { DeferredReveal, RouteSkeleton } from './components/common/Skeletons';
 
-const QuranView = lazy(() =>
-  import('./components/quran/QuranView').then((m) => ({ default: m.QuranView }))
-);
-const HadithView = lazy(() =>
-  import('./components/hadith/HadithView').then((m) => ({ default: m.HadithView }))
-);
-const DuaAmalView = lazy(() =>
-  import('./components/dua-amal/DuaAmalView').then((m) => ({ default: m.DuaAmalView }))
-);
-const MoreView = lazy(() =>
-  import('./components/more/MoreView').then((m) => ({ default: m.MoreView }))
-);
+const loadQuranView = () =>
+  import('./components/quran/QuranView').then((m) => ({ default: m.QuranView }));
+const loadHadithView = () =>
+  import('./components/hadith/HadithView').then((m) => ({ default: m.HadithView }));
+const loadDuaAmalView = () =>
+  import('./components/dua-amal/DuaAmalView').then((m) => ({ default: m.DuaAmalView }));
+const loadMoreView = () =>
+  import('./components/more/MoreView').then((m) => ({ default: m.MoreView }));
+const loadSettingsView = () =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }));
+
+const QuranView = lazy(loadQuranView);
+const HadithView = lazy(loadHadithView);
+const DuaAmalView = lazy(loadDuaAmalView);
+const MoreView = lazy(loadMoreView);
 const CalendarView = lazy(() =>
   import('./components/calendar/CalendarView').then((m) => ({ default: m.CalendarView }))
 );
-const SettingsView = lazy(() =>
-  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
-);
+const SettingsView = lazy(loadSettingsView);
 const DownloadsView = lazy(() =>
   import('./components/downloads/DownloadsView').then((m) => ({ default: m.DownloadsView }))
 );
@@ -48,18 +50,6 @@ const ReportModal = lazy(() =>
   import('./components/support/ReportModal').then((m) => ({ default: m.ReportModal }))
 );
 
-const RouteLoadingFallback: React.FC = () => (
-  <div
-    className="w-full py-12 flex flex-col gap-3 animate-pulse"
-    aria-busy="true"
-    aria-live="polite"
-  >
-    <div className="h-7 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
-    <div className="h-28 w-full rounded-2xl bg-slate-200/80 dark:bg-slate-800/70" />
-    <div className="h-40 w-full rounded-2xl bg-slate-200/60 dark:bg-slate-800/50" />
-  </div>
-);
-
 const MainLayout: React.FC = () => {
   const {
     route,
@@ -72,6 +62,35 @@ const MainLayout: React.FC = () => {
     toast,
     dismissToast,
   } = useApp();
+
+  // Warm primary lazy route bundles during idle time on normal connections for instant tab switches
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+      return;
+    }
+
+    const prefetch = () => {
+      void loadMoreView();
+      void loadSettingsView();
+      void loadQuranView();
+      void loadHadithView();
+      void loadDuaAmalView();
+    };
+
+    const ric = (window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    }).requestIdleCallback;
+
+    if (ric) {
+      const id = ric(prefetch, { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const renderContent = () => {
     switch (route) {
@@ -110,18 +129,26 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors antialiased">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] flex flex-col font-sans transition-colors antialiased">
       <TopHeader />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-2.5 sm:py-4 md:py-5">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 py-2.5 sm:py-4 md:py-5">
         <ErrorBoundary
           sectionName={route}
           fallbackTitle={ex.errUnexpectedTitle}
           fallbackMessage={ex.errUnexpectedMsg}
           retryLabel={ex.retry}
         >
-          <Suspense fallback={<RouteLoadingFallback />}>
-            {renderContent()}
+          <Suspense
+            fallback={
+              <DeferredReveal delayMs={60}>
+                <RouteSkeleton route={route} />
+              </DeferredReveal>
+            }
+          >
+            <div key={route} className="animate-page-enter">
+              {renderContent()}
+            </div>
           </Suspense>
         </ErrorBoundary>
         <PublicFooter />

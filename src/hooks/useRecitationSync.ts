@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuranAyah, RecitationHighlightLevel, SupportedLanguage } from '../types';
 import { audioPlayer, AudioPlayerSnapshot } from '../services/audio/audio-player';
 import {
@@ -29,6 +29,10 @@ const BATCH_SIZE = 10;
 export interface UseRecitationSyncResult {
   activeHighlight: ResolvedHighlight | null;
   ayahTimings: AyahTimingEntry[] | null;
+  activeAyahTiming: AyahTimingEntry | null;
+  wordTimingsMap: ReadonlyMap<number, WordTimingEntry[]>;
+  wordTimingsRevision: number;
+  ensureAyahWordTimings: (ayahNum: number) => void;
   syncReady: boolean;
   syncMeta: Mp3QuranSurahMeta | null;
 }
@@ -52,13 +56,17 @@ export function useRecitationSync(params: {
   const [syncMeta, setSyncMeta] = useState<Mp3QuranSurahMeta | null>(null);
   const [ayahTimings, setAyahTimings] = useState<AyahTimingEntry[] | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<ResolvedHighlight | null>(null);
+  const [wordTimingsRevision, setWordTimingsRevision] = useState<number>(0);
 
   const wordMapRef = useRef<Map<number, WordTimingEntry[]>>(new Map());
   const wordBatchLoadedRef = useRef<Set<number>>(new Set());
   const letterMapRef = useRef<Map<number, LetterTimingEntry[]>>(new Map());
   const letterBatchLoadedRef = useRef<Set<number>>(new Set());
   const lastHighlightKeyRef = useRef<string>('');
+  const lastWordHoldRef = useRef<{ ayah: number; timeMs: number; highlight: ResolvedHighlight } | null>(null);
   const syncAbortRef = useRef<AbortController | null>(null);
+  const highlightLevelRef = useRef<RecitationHighlightLevel>(highlightLevel);
+  highlightLevelRef.current = highlightLevel;
 
   // Pre-index untouched Arabic Ayah text once per Surah load
   const indexedTokensByAyah = useMemo(() => {
@@ -85,6 +93,8 @@ export function useRecitationSync(params: {
     letterMapRef.current.clear();
     letterBatchLoadedRef.current.clear();
     lastHighlightKeyRef.current = '';
+    lastWordHoldRef.current = null;
+    setWordTimingsRevision((v) => v + 1);
     setActiveHighlight(null);
 
     if (!isMatchingContinuous || !track?.mp3QuranCode || !selectedSurah) {
@@ -111,13 +121,23 @@ export function useRecitationSync(params: {
       const aTimings = await fetchMp3QuranAyahTimingsFull(meta, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setAyahTimings(aTimings);
+
+      // Immediately prefetch first word/letter batch around start ayah so Al-Fatihah 1:1
+      // highlights cleanly on frame 1 instead of waiting for the first rAF tick after audio starts!
+      const startAy = track.aya && track.aya >= 1 ? track.aya : 1;
+      void ensureDetailBatch(meta, startAy, ctrl.signal);
     })();
 
     return () => ctrl.abort();
   }, [isMatchingContinuous, track?.mp3QuranCode, track?.url, selectedSurah]);
 
   // Helper to fetch word/letter timings in small batches around `ayahNum` and prefetch next batch
-  const ensureDetailBatch = async (meta: Mp3QuranSurahMeta, ayahNum: number, signal?: AbortSignal) => {
+  const ensureDetailBatch = useCallback(async (
+    meta: Mp3QuranSurahMeta,
+    ayahNum: number,
+    signal?: AbortSignal,
+    onLoaded?: () => void
+  ) => {
     const sMeta = getSurahMeta(meta.surah);
     const maxAyah = sMeta?.ayahs || ayahNum;
     const batchIdx = Math.floor((ayahNum - 1) / BATCH_SIZE);
@@ -128,21 +148,37 @@ export function useRecitationSync(params: {
       wordBatchLoadedRef.current.add(batchIdx);
       const rows = await fetchMp3QuranWordTimingsRange(meta, startAyah, endAyah, signal);
       if (signal?.aborted) return;
-      for (const r of rows) {
-        const list = wordMapRef.current.get(r.ayah) || [];
-        list.push(r);
-        wordMapRef.current.set(r.ayah, list);
+      if (rows.length === 0) {
+        // Keep retryable after transient offline/fetch error
+        wordBatchLoadedRef.current.delete(batchIdx);
+      } else {
+        const grouped = new Map<number, WordTimingEntry[]>();
+        for (const r of rows) {
+          const list = grouped.get(r.ayah) || [];
+          list.push(r);
+          grouped.set(r.ayah, list);
+        }
+        grouped.forEach((list, ay) => wordMapRef.current.set(ay, list));
+        setWordTimingsRevision((v) => v + 1);
+        onLoaded?.();
       }
     }
 
-    if (highlightLevel === 'letter' && !letterBatchLoadedRef.current.has(batchIdx)) {
+    if (highlightLevelRef.current === 'letter' && !letterBatchLoadedRef.current.has(batchIdx)) {
       letterBatchLoadedRef.current.add(batchIdx);
       const rows = await fetchMp3QuranLetterTimingsRange(meta, startAyah, endAyah, signal);
       if (signal?.aborted) return;
-      for (const r of rows) {
-        const list = letterMapRef.current.get(r.ayah) || [];
-        list.push(r);
-        letterMapRef.current.set(r.ayah, list);
+      if (rows.length === 0) {
+        letterBatchLoadedRef.current.delete(batchIdx);
+      } else {
+        const grouped = new Map<number, LetterTimingEntry[]>();
+        for (const r of rows) {
+          const list = grouped.get(r.ayah) || [];
+          list.push(r);
+          grouped.set(r.ayah, list);
+        }
+        grouped.forEach((list, ay) => letterMapRef.current.set(ay, list));
+        onLoaded?.();
       }
     }
 
@@ -155,32 +191,46 @@ export function useRecitationSync(params: {
         wordBatchLoadedRef.current.add(nextIdx);
         void fetchMp3QuranWordTimingsRange(meta, nextStart, nextEnd, signal).then((rows) => {
           if (signal?.aborted) return;
-          for (const r of rows) {
-            const list = wordMapRef.current.get(r.ayah) || [];
-            list.push(r);
-            wordMapRef.current.set(r.ayah, list);
+          if (rows.length === 0) {
+            wordBatchLoadedRef.current.delete(nextIdx);
+            return;
           }
+          const grouped = new Map<number, WordTimingEntry[]>();
+          for (const r of rows) {
+            const list = grouped.get(r.ayah) || [];
+            list.push(r);
+            grouped.set(r.ayah, list);
+          }
+          grouped.forEach((list, ay) => wordMapRef.current.set(ay, list));
+          setWordTimingsRevision((v) => v + 1);
         });
       }
-      if (highlightLevel === 'letter' && !letterBatchLoadedRef.current.has(nextIdx)) {
+      if (highlightLevelRef.current === 'letter' && !letterBatchLoadedRef.current.has(nextIdx)) {
         letterBatchLoadedRef.current.add(nextIdx);
         void fetchMp3QuranLetterTimingsRange(meta, nextStart, nextEnd, signal).then((rows) => {
           if (signal?.aborted) return;
-          for (const r of rows) {
-            const list = letterMapRef.current.get(r.ayah) || [];
-            list.push(r);
-            letterMapRef.current.set(r.ayah, list);
+          if (rows.length === 0) {
+            letterBatchLoadedRef.current.delete(nextIdx);
+            return;
           }
+          const grouped = new Map<number, LetterTimingEntry[]>();
+          for (const r of rows) {
+            const list = grouped.get(r.ayah) || [];
+            list.push(r);
+            grouped.set(r.ayah, list);
+          }
+          grouped.forEach((list, ay) => letterMapRef.current.set(ay, list));
         });
       }
     }
-  };
+  }, []);
 
   // Main requestAnimationFrame sync loop anchored strictly to HTMLAudioElement.currentTime
   useEffect(() => {
     // When stopped/closed or highlight turned off, clear glow immediately
     if (!track || highlightLevel === 'off') {
       lastHighlightKeyRef.current = '';
+      lastWordHoldRef.current = null;
       setActiveHighlight(null);
       return;
     }
@@ -217,11 +267,33 @@ export function useRecitationSync(params: {
 
     const syncOnce = () => {
       if (cancelled) return;
+      // CRITICAL: While an explicit user anchor seek (e.g. 2:6 / 87.4s) is still landing,
+      // do NOT read media.currentTime=0 and overwrite track.aya with 2:1!
+      if (audioPlayer.isSeekPending()) {
+        if (track.aya) {
+          void ensureDetailBatch(syncMeta, track.aya, ctrl.signal, syncOnce);
+          const pendingKey = `pending-ayah|${track.sura}:${track.aya}`;
+          if (lastHighlightKeyRef.current !== pendingKey) {
+            lastHighlightKeyRef.current = pendingKey;
+            setActiveHighlight({
+              effectiveLevel: 'ayah',
+              ayah: track.aya,
+              wordPosition: null,
+              wordRange: null,
+              letterRange: null,
+              haloRange: null,
+            });
+          }
+        }
+        return;
+      }
+
       const timeMs = Math.max(0, Math.round((media.currentTime || 0) * 1000));
       const activeAyah = findActiveAyahTiming(ayahTimings, timeMs);
 
       if (!activeAyah) {
         // Silence, isti'adhah, bismillah before Ayah 1, or inter-ayah pause
+        lastWordHoldRef.current = null;
         if (lastHighlightKeyRef.current !== 'none') {
           lastHighlightKeyRef.current = 'none';
           setActiveHighlight(null);
@@ -248,8 +320,8 @@ export function useRecitationSync(params: {
         return;
       }
 
-      // Kick off batch fetch if needed (never blocks audio!)
-      void ensureDetailBatch(syncMeta, activeAyah.ayah, ctrl.signal);
+      // Kick off batch fetch if needed (never blocks audio!) and snap in immediately when loaded
+      void ensureDetailBatch(syncMeta, activeAyah.ayah, ctrl.signal, syncOnce);
 
       const words = wordMapRef.current.get(activeAyah.ayah) || [];
       const letters = letterMapRef.current.get(activeAyah.ayah) || [];
@@ -274,7 +346,7 @@ export function useRecitationSync(params: {
         }
       }
 
-      const resolved = resolveHighlightTarget({
+      let resolved = resolveHighlightTarget({
         requestedLevel: highlightLevel,
         ayah: activeAyah.ayah,
         tokens,
@@ -283,6 +355,23 @@ export function useRecitationSync(params: {
         maxWordTimingCount,
         maxLetterIndexInWord,
       });
+
+      // Bridge tiny inter-word breath gaps (<= 350ms) inside the SAME ayah so the
+      // feathered Noor highlight glides smoothly word-to-word without blinking off!
+      if (resolved.effectiveLevel === 'word' || resolved.effectiveLevel === 'letter') {
+        lastWordHoldRef.current = { ayah: activeAyah.ayah, timeMs, highlight: resolved };
+      } else if (
+        !activeWord &&
+        !activeLetterGroup &&
+        words.length > 0 &&
+        lastWordHoldRef.current &&
+        lastWordHoldRef.current.ayah === activeAyah.ayah &&
+        Math.abs(timeMs - lastWordHoldRef.current.timeMs) <= 350
+      ) {
+        resolved = lastWordHoldRef.current.highlight;
+      } else {
+        lastWordHoldRef.current = null;
+      }
 
       const key = `${resolved.effectiveLevel}|${resolved.ayah}|${resolved.wordPosition ?? ''}|${resolved.letterRange?.start ?? ''}-${resolved.letterRange?.end ?? ''}`;
       if (lastHighlightKeyRef.current !== key) {
@@ -342,6 +431,7 @@ export function useRecitationSync(params: {
     const onEnded = () => {
       stopLoop();
       lastHighlightKeyRef.current = '';
+      lastWordHoldRef.current = null;
       setActiveHighlight(null);
     };
     const onVisibility = () => {
@@ -391,9 +481,23 @@ export function useRecitationSync(params: {
     uiLanguage,
   ]);
 
+  const activeAyahTiming = useMemo(() => {
+    if (!ayahTimings || !activeHighlight?.ayah) return null;
+    return ayahTimings.find((a) => a.ayah === activeHighlight.ayah) || null;
+  }, [ayahTimings, activeHighlight?.ayah]);
+
+  const ensureAyahWordTimings = useCallback((ayahNum: number) => {
+    if (!syncMeta || !Number.isInteger(ayahNum) || ayahNum < 1) return;
+    void ensureDetailBatch(syncMeta, ayahNum, syncAbortRef.current?.signal);
+  }, [syncMeta, ensureDetailBatch]);
+
   return {
     activeHighlight,
     ayahTimings,
+    activeAyahTiming,
+    wordTimingsMap: wordMapRef.current,
+    wordTimingsRevision,
+    ensureAyahWordTimings,
     syncReady: Boolean(syncMeta && ayahTimings),
     syncMeta,
   };

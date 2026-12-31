@@ -84,9 +84,9 @@ export const RamadanMode: React.FC = () => {
 
   if (!todayPrayerTimes) return null;
 
-  const formattedFajr = fmtNum(formatTimeDisplay(todayPrayerTimes.timings.Fajr, prayerSettings.timeFormat));
-  const formattedImsak = fmtNum(formatTimeDisplay(todayPrayerTimes.timings.Imsak, prayerSettings.timeFormat));
-  const formattedMaghrib = fmtNum(formatTimeDisplay(todayPrayerTimes.timings.Maghrib, prayerSettings.timeFormat));
+  const formattedFajr = formatTimeDisplay(todayPrayerTimes.timings.Fajr, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals);
+  const formattedImsak = formatTimeDisplay(todayPrayerTimes.timings.Imsak, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals);
+  const formattedMaghrib = formatTimeDisplay(todayPrayerTimes.timings.Maghrib, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals);
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long' }).format(
     getNowInTimezone(activeLocation.timezone)
   );
@@ -205,8 +205,8 @@ export const RamadanMode: React.FC = () => {
                   <td className="py-2 px-3 font-sans text-slate-500 whitespace-nowrap">
                     {fmtNum(day.hijriDate.day)} {day.hijriDate.monthNameLocalized}
                   </td>
-                  <td className="py-2 px-3">{fmtNum(formatTimeDisplay(day.timings.Fajr, prayerSettings.timeFormat))}</td>
-                  <td className="py-2 px-3">{fmtNum(formatTimeDisplay(day.timings.Maghrib, prayerSettings.timeFormat))}</td>
+                  <td className="py-2 px-3">{formatTimeDisplay(day.timings.Fajr, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals)}</td>
+                  <td className="py-2 px-3">{formatTimeDisplay(day.timings.Maghrib, prayerSettings.timeFormat, language, accessibilityPrefs.localizedNumerals)}</td>
                 </tr>
               );
             })}

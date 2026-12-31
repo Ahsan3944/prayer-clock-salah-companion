@@ -38,7 +38,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
       className="fixed bottom-20 md:bottom-6 inset-x-0 z-50 flex justify-center px-4 pointer-events-none"
     >
       <div
-        className={`pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium max-w-md ${toneClasses}`}
+        className={`pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium max-w-md animate-toast-in ${toneClasses}`}
       >
         <Icon className="w-4 h-4 shrink-0" />
         <span>{toast.text}</span>

@@ -274,7 +274,7 @@ export const TasbihCounterModal: React.FC<TasbihCounterModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white select-none">
+    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white select-none animate-soft-fade">
       {/* Top Bar */}
       <div className="flex items-center justify-between p-4 border-b border-white/10 shrink-0 gap-2">
         <div className="flex items-center gap-2 min-w-0">

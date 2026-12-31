@@ -100,10 +100,10 @@ export const MoreView: React.FC = () => {
 
       {groups.map((group) => (
         <section key={group.title} className="flex flex-col gap-1.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#57635f] dark:text-[#9aa8a3] px-1">
             {group.title}
           </h2>
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          <div className="rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs divide-y divide-[#ece7dc] dark:divide-[#1d2b27] overflow-hidden">
             {group.items.map((item) => {
               const Icon = item.icon;
               return (
@@ -111,16 +111,16 @@ export const MoreView: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={item.onClick}
-                  className="w-full px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer text-start"
+                  className="w-full px-4 py-3.5 min-h-[54px] flex items-center justify-between gap-3 hover:bg-[#f4f0e8]/70 dark:hover:bg-[#13201d] tap-press cursor-pointer text-start"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                      <div className="text-sm font-medium text-[#131b19] dark:text-[#eef2f0] truncate">
                         {item.label}
                       </div>
                       {item.desc && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[11px] text-[#57635f] dark:text-[#9aa8a3] truncate">
                           {item.desc}
                         </div>
                       )}

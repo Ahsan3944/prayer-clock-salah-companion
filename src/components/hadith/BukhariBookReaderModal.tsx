@@ -6,6 +6,7 @@ import { fetchAndCacheBukhariBook } from '../../services/bukhari-service';
 import { resolveHadithCollectionUrl } from '../../services/content/hadith-references';
 import { UI_LABELS } from '../../services/content/display-labels';
 import { ContentActionMenu } from '../common/ContentActionMenu';
+import { BukhariReaderSkeleton, DeferredReveal } from '../common/Skeletons';
 
 interface BukhariBookReaderModalProps {
   book: BukhariBookSummary | null;
@@ -100,9 +101,9 @@ export const BukhariBookReaderModal: React.FC<BukhariBookReaderModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 animate-backdrop-in"
     >
-      <div className="w-full max-w-3xl h-[94vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-3xl h-[94vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden animate-dialog-in">
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/80 dark:bg-slate-800/50">
           <div className="flex-1 min-w-0 pe-3">
             <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mb-1 text-xs text-slate-600 dark:text-slate-400">
@@ -137,10 +138,9 @@ export const BukhariBookReaderModal: React.FC<BukhariBookReaderModalProps> = ({
 
         <div ref={scrollAreaRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-72 gap-3 text-slate-400">
-              <div className="w-9 h-9 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
-              <span className="text-xs font-medium">{ex.loading}</span>
-            </div>
+            <DeferredReveal delayMs={100}>
+              <BukhariReaderSkeleton />
+            </DeferredReveal>
           ) : hadiths.length === 0 ? (
             <div className="p-12 text-center text-slate-500 dark:text-slate-400 space-y-3">
               <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />

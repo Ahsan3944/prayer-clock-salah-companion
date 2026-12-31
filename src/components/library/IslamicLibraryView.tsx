@@ -21,53 +21,49 @@ export const IslamicLibraryView: React.FC = () => {
     {
       title: 'IslamHouse.com',
       url: APP_CONFIG.officialLinks.islamHouse,
-      desc: status.available ? '' : ex.errLibraryUnavailableMsg,
-      badge: `${status.lastCheckedDate} · HTTP 404`,
+      desc: status.available ? ex.libraryTitle : ex.errLibraryUnavailableMsg,
+      label: 'islamhouse.com',
     },
     {
       title: 'QuranEnc.com',
       url: APP_CONFIG.officialLinks.quranEnc,
       desc: ex.quranAttribution,
-      badge: ex.online,
+      label: 'quranenc.com',
     },
     {
       title: 'HadeethEnc.com',
       url: APP_CONFIG.officialLinks.hadeethEnc,
       desc: ex.hadeethEncAttribution,
-      badge: ex.online,
+      label: 'hadeethenc.com',
     },
     {
       title: 'Sunnah.com',
       url: APP_CONFIG.officialLinks.sunnahCom,
       desc: ex.originalSourceRef,
-      badge: ex.source,
+      label: 'sunnah.com',
     },
   ];
 
   return (
-    <div className="w-full flex flex-col gap-4 pb-24">
+    <div className="w-full max-w-3xl mx-auto flex flex-col gap-4 pb-24">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => navigate('more')}
-          className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 cursor-pointer"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] tap-press cursor-pointer"
           aria-label={ex.previous}
         >
           <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
         </button>
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white">{ex.libraryTitle}</h1>
+        <h1 className="text-lg sm:text-xl font-bold text-[#131b19] dark:text-[#eef2f0]">
+          {ex.libraryTitle}
+        </h1>
       </div>
 
-      {/* Honest IslamHouse API status notice */}
-      <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
-        <Info className="w-5 h-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" />
-        <div className="space-y-1">
-          <div className="font-bold">IslamHouse API — {ex.errMaintenanceTitle}</div>
-          <p className="leading-relaxed">{ex.errLibraryUnavailableMsg}</p>
-          <div className="font-mono text-[11px] opacity-80">
-            {status.checkedUrl} · {status.lastCheckedDate}
-          </div>
-        </div>
+      {/* Calm, non-technical attribution note with direct official links */}
+      <div className="px-4 py-3 rounded-2xl bg-[#edf5f1] dark:bg-[#10241f] border border-[#c8e1d5] dark:border-[#1e3d35] flex items-start gap-2.5 text-xs text-[#1d3b32] dark:text-[#c7dfd6]">
+        <Info className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400 mt-0.5" />
+        <p className="leading-relaxed">{ex.errLibraryUnavailableMsg}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -77,24 +73,24 @@ export const IslamicLibraryView: React.FC = () => {
             href={res.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 transition-colors flex flex-col justify-between gap-3"
+            className="p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] hover:border-emerald-600/60 dark:hover:border-emerald-500/60 shadow-xs transition-colors flex flex-col justify-between gap-3"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
-                  <BookMarked className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                <div className="flex items-center gap-2 font-bold text-sm text-[#131b19] dark:text-[#eef2f0]">
+                  <BookMarked className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span>{res.title}</span>
                 </div>
-                <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" />
+                <ExternalLink className="w-4 h-4 text-[#57635f] shrink-0" />
               </div>
               {res.desc && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+                <p className="text-xs text-[#57635f] dark:text-[#9aa8a3] mt-2 leading-relaxed">
                   {res.desc}
                 </p>
               )}
             </div>
-            <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
-              {res.badge}
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              {res.label}
             </span>
           </a>
         ))}

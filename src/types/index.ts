@@ -6,7 +6,9 @@ export type HighLatitudeRule = 'middle_of_the_night' | 'one_seventh' | 'angle_ba
 
 export type TimeFormat = '12h' | '24h';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dim' | 'dark' | 'system';
+
+export type ResolvedThemePalette = 'light' | 'dim' | 'dark';
 
 export type TextScale = 'compact' | 'normal' | 'large' | 'xlarge';
 

@@ -24,6 +24,7 @@ const MARKER_KEY = 'salah_quran_paper_marker';
 const PAPER_TONE_KEY = 'salah_quran_paper_tone';
 const PAPER_TRANSLATION_KEY = 'salah_quran_paper_show_translation';
 const PAPER_FONT_SIZE_KEY = 'salah_quran_paper_font_size';
+const PAPER_AUTO_TURN_KEY = 'salah_quran_paper_auto_page_turn';
 
 function safeReadStorage(key: string): string | null {
   try {
@@ -128,6 +129,17 @@ export function getSavedPaperFontSize(fallback = 24): number {
 
 export function savePaperFontSize(size: number): void {
   safeWriteStorage(PAPER_FONT_SIZE_KEY, String(Math.max(18, Math.min(40, Math.round(size)))));
+}
+
+export function getSavedPaperAutoPageTurn(defaultValue = true): boolean {
+  const val = safeReadStorage(PAPER_AUTO_TURN_KEY);
+  if (val === 'true') return true;
+  if (val === 'false') return false;
+  return defaultValue;
+}
+
+export function savePaperAutoPageTurn(enabled: boolean): void {
+  safeWriteStorage(PAPER_AUTO_TURN_KEY, enabled ? 'true' : 'false');
 }
 
 /**
@@ -469,6 +481,9 @@ export interface QuranPaperStrings {
   reciterLabel: string;
   tapTurnHint: string;
   audioUnavailable: string;
+  autoPageTurn: string;
+  autoPageTurnOn: string;
+  autoPageTurnOff: string;
 }
 
 export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> = {
@@ -500,7 +515,7 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     retry: 'Retry',
     nextSurah: 'Next Surah',
     prevSurah: 'Previous Surah',
-    pageDisclaimer: 'Exact screen-fitted book page',
+    pageDisclaimer: 'Screen-fitted reading page (not printed Mushaf page)',
     surahPickerTitle: 'All 114 Surahs & 30 Juz',
     searchSurah: 'Search Surah…',
     surahTab: 'Surah (114)',
@@ -512,6 +527,9 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     reciterLabel: 'Reciter',
     tapTurnHint: 'Swipe or tap edges to turn page',
     audioUnavailable: 'Audio unavailable offline',
+    autoPageTurn: 'Auto-turn',
+    autoPageTurnOn: 'Auto page turn on',
+    autoPageTurnOff: 'Auto page turn off',
   },
   bn: {
     entryLabel: 'রিডিং কুরআন',
@@ -541,7 +559,7 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     retry: 'আবার চেষ্টা করুন',
     nextSurah: 'পরের সূরা',
     prevSurah: 'আগের সূরা',
-    pageDisclaimer: 'স্ক্রিনে পুরো ফিট করা বইয়ের পাতা',
+    pageDisclaimer: 'স্ক্রিন অনুযায়ী সাজানো পৃষ্ঠা (মুদ্রিত মুসহাফ পৃষ্ঠা নয়)',
     surahPickerTitle: 'সম্পূর্ণ কুরআন (১১৪ সূরা ও ৩০ পারা)',
     searchSurah: 'সূরা খুঁজুন…',
     surahTab: 'সূরা (১১৪)',
@@ -553,6 +571,9 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     reciterLabel: 'ক্বারী',
     tapTurnHint: 'পৃষ্ঠা উল্টাতে সোয়াইপ বা দুই পাশে ট্যাপ করুন',
     audioUnavailable: 'অফলাইনে অডিও চালু করা যায়নি',
+    autoPageTurn: 'অটো পৃষ্ঠা',
+    autoPageTurnOn: 'অটো পৃষ্ঠা পরিবর্তন চালু',
+    autoPageTurnOff: 'অটো পৃষ্ঠা পরিবর্তন বন্ধ',
   },
   hi: {
     entryLabel: 'क़ुरआन रीडिंग',
@@ -582,7 +603,7 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     retry: 'पुनः प्रयास',
     nextSurah: 'अगली सूरह',
     prevSurah: 'पिछली सूरह',
-    pageDisclaimer: 'स्क्रीन में पूरी फ़िट किताब का पन्ना',
+    pageDisclaimer: 'स्क्रीन अनुसार पृष्ठ (मुद्रित मुसहफ़ पृष्ठ नहीं)',
     surahPickerTitle: 'पूर्ण क़ुरआन (114 सूरह व 30 पारे)',
     searchSurah: 'सूरह खोजें…',
     surahTab: 'सूरह (114)',
@@ -594,6 +615,9 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     reciterLabel: 'क़ारी',
     tapTurnHint: 'पृष्ठ पलटने के लिए स्वाइप या किनारों पर टैप करें',
     audioUnavailable: 'ऑफ़लाइन ऑडियो उपलब्ध नहीं',
+    autoPageTurn: 'ऑटो पृष्ठ',
+    autoPageTurnOn: 'ऑटो पृष्ठ पलटना चालू',
+    autoPageTurnOff: 'ऑटो पृष्ठ पलटना बंद',
   },
   ur: {
     entryLabel: 'قرآن ریڈنگ',
@@ -623,7 +647,7 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     retry: 'دوبارہ کوشش',
     nextSurah: 'اگلی سورت',
     prevSurah: 'پچھلی سورت',
-    pageDisclaimer: 'اسکرین پر مکمل فٹ کتابی صفحہ',
+    pageDisclaimer: 'اسکرین کے مطابق صفحہ (مطبوعہ مصحف صفحہ نہیں)',
     surahPickerTitle: 'مکمل قرآن (114 سورتیں اور 30 پارے)',
     searchSurah: 'سورت تلاش کریں…',
     surahTab: 'سورت (114)',
@@ -635,6 +659,9 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     reciterLabel: 'قاری',
     tapTurnHint: 'صفحہ پلٹنے کے لیے سوائپ یا کناروں پر ٹیپ کریں',
     audioUnavailable: 'آف لائن آڈیو دستیاب نہیں',
+    autoPageTurn: 'خودکار صفحہ',
+    autoPageTurnOn: 'خودکار صفحہ تبدیلی آن',
+    autoPageTurnOff: 'خودکار صفحہ تبدیلی آف',
   },
   ar: {
     entryLabel: 'قراءة القرآن',
@@ -664,7 +691,7 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     retry: 'إعادة المحاولة',
     nextSurah: 'السورة التالية',
     prevSurah: 'السورة السابقة',
-    pageDisclaimer: 'صفحة كتاب كاملة دون تمرير',
+    pageDisclaimer: 'صفحة مهيأة للشاشة (ليست رقم صفحة المصحف المطبوع)',
     surahPickerTitle: 'القرآن الكريم كاملاً (١١٤ سورة و٣٠ جزءاً)',
     searchSurah: 'ابحث عن سورة…',
     surahTab: 'السور (١١٤)',
@@ -676,5 +703,8 @@ export const QURAN_PAPER_STRINGS: Record<SupportedLanguage, QuranPaperStrings> =
     reciterLabel: 'القارئ',
     tapTurnHint: 'اسحب أو اضغط على الحواف لتقليب الصفحة',
     audioUnavailable: 'الصوت غير متاح حالياً',
+    autoPageTurn: 'تقليب تلقائي',
+    autoPageTurnOn: 'التقليب التلقائي مفعل',
+    autoPageTurnOff: 'التقليب التلقائي متوقف',
   },
 };

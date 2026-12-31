@@ -348,74 +348,113 @@ export function getDuaCategoryMeta(id: DuaCategoryMeta['id']): DuaCategoryMeta |
 }
 
 export interface DuaCategorySection {
-  id: 'worship_salah' | 'daily_life' | 'guidance_protection';
+  id:
+    | 'daily_routine'
+    | 'prayer_worship'
+    | 'travel_family'
+    | 'quran_protection'
+    | 'health_occasions';
   title: Record<SupportedLanguage, string>;
   subtitle: Record<SupportedLanguage, string>;
   categoryIds: DuaCategoryId[];
 }
 
 /**
- * Logical 3-tier structure grouping all 17 verified Dua categories without duplication.
+ * Intuitive 5-section hierarchy grouping all 17 verified Dua categories without omission or duplication.
  */
 export const DUA_CATEGORY_SECTIONS: DuaCategorySection[] = [
   {
-    id: 'worship_salah',
+    id: 'daily_routine',
     title: {
-      en: 'Salah & Daily Worship',
-      bn: 'নামাজ ও দৈনন্দিন ইবাদত',
-      hi: 'नमाज़ व रोज़ाना इबादत',
-      ur: 'نماز اور روزمرہ عبادت',
-      ar: 'الصلاة والعبادة اليومية',
+      en: 'Daily Routine',
+      bn: 'দৈনন্দিন আমল ও রুটিন',
+      hi: 'दैनिक दिनचर्या',
+      ur: 'روزمرہ معمولات',
+      ar: 'الروتين اليومي',
     },
     subtitle: {
-      en: 'Morning/evening adhkar, post-Salah, mosque, purification & sleep',
-      bn: 'সকাল-সন্ধ্যার যিকির, নামাজ পরবর্তী দুআ, মসজিদ, পবিত্রতা ও ঘুম',
-      hi: 'सुबह-शाम के अज़कार, नमाज़ के बाद, मस्जिद, पाकीज़गी व नींद',
-      ur: 'صبح و شام کے اذکار، نماز کے بعد، مسجد، طہارت اور نیند',
-      ar: 'أذكار الصباح والمساء وما بعد الصلاة والمسجد والطهارة والنوم',
+      en: 'Morning & evening, sleep, home entry, food & clothing',
+      bn: 'সকাল-সন্ধ্যা, ঘুম, বাড়ি, খাবার ও পোশাক',
+      hi: 'सुबह-शाम, नींद, घर, खाना व लिबास',
+      ur: 'صبح و شام، نیند، گھر، کھانا اور لباس',
+      ar: 'الصباح والمساء والنوم والمنزل والطعام واللباس',
     },
-    categoryIds: ['morning_evening', 'post_salah', 'mosque_adhan', 'purification', 'sleep_waking'],
+    categoryIds: ['morning_evening', 'sleep_waking', 'home_daily', 'food_clothing'],
   },
   {
-    id: 'daily_life',
+    id: 'prayer_worship',
     title: {
-      en: 'Daily Life & Manners',
-      bn: 'দৈনন্দিন জীবন ও আদব',
-      hi: 'दैनिक जीवन व आदाब',
-      ur: 'روزمرہ زندگی اور آداب',
-      ar: 'الحياة اليومية والآداب',
+      en: 'Prayer & Worship',
+      bn: 'নামাজ ও ইবাদত',
+      hi: 'नमाज़ व इबादत',
+      ur: 'نماز اور عبادت',
+      ar: 'الصلاة والعبادة',
     },
     subtitle: {
-      en: 'Home, food & clothing, travel, family & weather',
-      bn: 'বাড়ি, খাবার ও পোশাক, সফর, পরিবার ও আবহাওয়া',
-      hi: 'घर, खाना-लिबास, सफ़र, परिवार व मौसम',
-      ur: 'گھر، کھانا و لباس، سفر، خاندان اور موسم',
-      ar: 'المنزل والطعام واللباس والسفر والأسرة والطقس',
+      en: 'Post-Salah adhkar, mosque & Adhan, wudu & purification',
+      bn: 'নামাজের পর, মসজিদ ও আযান, ওজু ও পবিত্রতা',
+      hi: 'नमाज़ के बाद, मस्जिद व अज़ान, वुज़ू व पाकीज़गी',
+      ur: 'نماز کے بعد، مسجد و اذان، وضو اور طہارت',
+      ar: 'ما بعد الصلاة والمسجد والأذان والوضوء والطهارة',
     },
-    categoryIds: ['home_daily', 'food_clothing', 'travel', 'family_marriage', 'weather_seasons'],
+    categoryIds: ['post_salah', 'mosque_adhan', 'purification'],
   },
   {
-    id: 'guidance_protection',
+    id: 'travel_family',
     title: {
-      en: 'Quran, Protection & Occasions',
-      bn: 'কুরআন, সুরক্ষা ও বিশেষ আমল',
-      hi: 'क़ुरआन, हिफ़ाज़त व ख़ास मौके',
-      ur: 'قرآن، حفاظت اور خاص مواقع',
-      ar: 'القرآن والحفظ والمناسبات',
+      en: 'Travel, Family & Manners',
+      bn: 'সফর, পরিবার ও শিষ্টাচার',
+      hi: 'सफ़र, परिवार व आदाब',
+      ur: 'سفر، خاندان اور آداب',
+      ar: 'السفر والأسرة والآداب',
     },
     subtitle: {
-      en: 'Quranic duas, istighfar, protection, knowledge, healing, Ramadan & funeral',
-      bn: 'কুরআনের দুআ, তওবা, সুরক্ষা, জ্ঞান, শিফা, রমজান-হজ ও জানাযা',
-      hi: 'क़ुरआनी दुआएं, तौबा, हिफ़ाज़त, इल्म, शिफ़ा, रमज़ान-हज व जनाज़ा',
-      ur: 'قرآنی دعائیں، توبہ، حفاظت، علم، شفاء، رمضان و حج اور جنازہ',
-      ar: 'الأدعية القرآنية والاستغفار والحفظ والعلم والشفاء ورمضان والجنائز',
+      en: 'Safe journeys, parents, marriage & social etiquette',
+      bn: 'সফর ও ভ্রমণ, পিতামাতা, পরিবার ও সামাজিক আদব',
+      hi: 'सफ़र, माता-पिता, परिवार व सामाजिक आदाब',
+      ur: 'سفر، والدین، خاندان اور معاشرتی آداب',
+      ar: 'السفر والوالدين والأسرة وآداب المجلس',
+    },
+    categoryIds: ['travel', 'family_marriage'],
+  },
+  {
+    id: 'quran_protection',
+    title: {
+      en: 'Quran, Heart & Protection',
+      bn: 'কুরআন, তওবা ও সুরক্ষা',
+      hi: 'क़ुरआन, तौबा व हिफ़ाज़त',
+      ur: 'قرآن، توبہ اور حفاظت',
+      ar: 'القرآن والتوبة والحفظ',
+    },
+    subtitle: {
+      en: 'Prophetic & Quranic duas, istighfar, gratitude & refuge',
+      bn: 'কুরআনের ও নবীদের দুআ, তওবা, কৃতজ্ঞতা ও সুরক্ষা',
+      hi: 'क़ुरआनी व अंबिया की दुआएं, तौबा व हिफ़ाज़त',
+      ur: 'قرآنی و انبیاء کی دعائیں، توبہ اور حفاظت',
+      ar: 'الأدعية القرآنية والاستغفار والشكر والاستعاذة',
+    },
+    categoryIds: ['quranic_prophets', 'repentance_gratitude', 'anxiety_protection'],
+  },
+  {
+    id: 'health_occasions',
+    title: {
+      en: 'Health, Provision & Occasions',
+      bn: 'সুস্থতা, রিজিক ও বিশেষ আমল',
+      hi: 'सेहत, रिज़्क़ व ख़ास मौके',
+      ur: 'صحت، رزق اور خاص مواقع',
+      ar: 'الصحة والرزق والمناسبات',
+    },
+    subtitle: {
+      en: 'Shifa, knowledge & provision, weather, Ramadan, Hajj & funeral',
+      bn: 'শিফা, জ্ঞান ও রিজিক, আবহাওয়া, রমজান-হজ ও জানাযা',
+      hi: 'शिफ़ा, इल्म व रिज़्क़, मौसम, रमज़ान-हज व जनाज़ा',
+      ur: 'شفاء، علم و رزق، موسم، رمضان و حج اور جنازہ',
+      ar: 'الشفاء والعلم والرزق والطقس ورمضان والحج والجنائز',
     },
     categoryIds: [
-      'quranic_prophets',
-      'repentance_gratitude',
-      'anxiety_protection',
-      'knowledge_provision',
       'health_sick',
+      'knowledge_provision',
+      'weather_seasons',
       'ramadan_hajj',
       'funeral_graveyard',
     ],

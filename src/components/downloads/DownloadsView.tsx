@@ -99,23 +99,23 @@ export const DownloadsView: React.FC = () => {
   };
 
   return (
-    <div className="w-full flex flex-col gap-5 pb-24">
+    <div className="w-full max-w-3xl mx-auto flex flex-col gap-4 pb-24">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => navigate('more')}
-          className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 cursor-pointer"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] tap-press cursor-pointer"
           aria-label={ex.previous}
         >
           <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
         </button>
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white">{ex.downloadsTitle}</h1>
+        <h1 className="text-lg sm:text-xl font-bold text-[#131b19] dark:text-[#eef2f0]">{ex.downloadsTitle}</h1>
       </div>
 
       {/* Storage Overview */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <section className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#131b19] dark:text-[#eef2f0]">
             <HardDrive className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <span>{ex.storageUsedLabel}</span>
           </div>
@@ -134,12 +134,12 @@ export const DownloadsView: React.FC = () => {
           ].map((item) => (
             <div
               key={item.label}
-              className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800"
+              className="p-3 rounded-xl bg-[#f4f0e8]/75 dark:bg-[#13201d] border border-[#e8e2d5] dark:border-[#1d2b27]"
             >
-              <div className="text-lg font-bold font-mono text-emerald-800 dark:text-emerald-300">
+              <div className="text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
                 {fmtNum(item.count)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+              <div className="text-[11px] text-[#57635f] dark:text-[#9aa8a3] mt-0.5 leading-snug">
                 {item.label}
               </div>
             </div>
@@ -179,25 +179,25 @@ export const DownloadsView: React.FC = () => {
       )}
 
       {/* Cached Quran Surahs */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <section className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#131b19] dark:text-[#eef2f0]">
             <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <span>{ex.cachedQuranLabel}</span>
           </div>
           <button
             type="button"
             onClick={() => navigate('quran')}
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="min-h-[36px] px-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
           >
             {ex.navQuran}
           </button>
         </div>
 
         {quranCached.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{ex.noRecentReading}</p>
+          <p className="text-xs text-[#57635f] dark:text-[#9aa8a3]">{ex.noRecentReading}</p>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-[#ece7dc] dark:divide-[#1d2b27]">
             {quranCached.map((item) => {
               const meta = getSurahMeta(item.sura);
               return (
@@ -225,7 +225,7 @@ export const DownloadsView: React.FC = () => {
       </section>
 
       {/* Safe Scoped Cleanup Actions */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <section className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] shadow-xs space-y-3">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

@@ -312,8 +312,8 @@ export const HadithView: React.FC = () => {
       className="w-full flex flex-col gap-3"
       style={{ paddingBottom: 'calc(var(--player-offset, 0px) + 5.5rem)' }}
     >
-      {/* Ultra-compact Single-Row Sticky 4-Tab Bar (~44px on mobile) */}
-      <div className="sticky top-12 sm:top-14 z-20 -mx-4 px-3 sm:px-4 py-1.5 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70">
+      {/* Ultra-compact Single-Row Sticky 4-Tab Bar */}
+      <div className="sticky top-12 sm:top-14 z-20 -mx-3 sm:-mx-5 px-3 sm:px-5 py-2 bg-[#f7f5f0]/95 dark:bg-[#08100f]/95 backdrop-blur-md border-b border-[#e6e1d6]/70 dark:border-[#1d2b27]/70">
         <div
           role="tablist"
           aria-label={t.navHadith}
@@ -436,7 +436,7 @@ export const HadithView: React.FC = () => {
 
           {/* Expandable Compact Offline Pack Drawer (hidden by default unless downloading) */}
           {(offlineOpen || downloadProgress) && (
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 animate-soft-fade">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-900 dark:text-white">
@@ -548,32 +548,34 @@ export const HadithView: React.FC = () => {
             </section>
           )}
 
-          {/* Books Section Header + Essential (18) vs All Books (97) Switch */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              <h2 className="text-xs font-bold tracking-wide text-slate-700 dark:text-slate-300 truncate">
+          {/* Books Section Header + Essential (18) vs All Books (97) Switch — stacked on narrow mobile so heading never truncates */}
+          <section className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-0.5">
+              <h2 className="text-sm font-bold tracking-tight text-[#131b19] dark:text-[#eef2f0] leading-snug">
                 {ui.booksHeading}
               </h2>
               {!hasSearch && (
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
+                <div className="inline-flex items-center self-start sm:self-auto p-0.5 rounded-xl bg-slate-200/75 dark:bg-slate-900 border border-[#e6e1d6] dark:border-[#1d2b27] shrink-0">
                   <button
                     type="button"
+                    aria-pressed={bookScope === 'essential'}
                     onClick={() => setBookScope('essential')}
-                    className={`min-h-[26px] px-2 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       bookScope === 'essential'
                         ? 'bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {ui.essentialBooks} ({fmtNum(essentialCount)})
                   </button>
                   <button
                     type="button"
+                    aria-pressed={bookScope === 'all'}
                     onClick={() => setBookScope('all')}
-                    className={`min-h-[26px] px-2 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       bookScope === 'all'
                         ? 'bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {ui.allBooks} ({fmtNum(97)})

@@ -10,7 +10,11 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { audioPlayer, AudioPlayerSnapshot } from '../../services/audio/audio-player';
+import {
+  audioPlayer,
+  AudioPlayerSnapshot,
+  formatPlaybackTime,
+} from '../../services/audio/audio-player';
 import { VERIFIED_ARABIC_RECITERS } from '../../services/providers/quran-audio-adapter';
 import { useApp } from '../../context/AppContext';
 import { getAudioStrings } from '../../localization/audio-strings';
@@ -19,14 +23,6 @@ import {
   formatAudioTrackSubtitle,
   formatAudioTrackTitle,
 } from '../../services/content/display-labels';
-
-function formatSecs(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return '0:00';
-  const total = Math.floor(sec);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
 
 export const MiniAudioPlayer: React.FC = () => {
   const { language, ex, contentPrefs, updateContentPrefs, accessibilityPrefs } = useApp();
@@ -215,19 +211,20 @@ export const MiniAudioPlayer: React.FC = () => {
             </div>
 
             {snap.track.kind !== 'tts_reading' && (
-              <div className="sm:col-span-2 flex items-center gap-2 text-[10px] font-mono text-slate-300">
-                <span>{formatSecs(snap.currentTime)}</span>
-                <div
-                  className="flex-1 h-1.5 bg-white/15 rounded-full overflow-hidden cursor-pointer"
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                    audioPlayer.seek(ratio * snap.duration);
-                  }}
-                >
-                  <div className="h-full bg-emerald-400" style={{ width: `${progress}%` }} />
-                </div>
-                <span>{formatSecs(snap.duration)}</span>
+              <div className="sm:col-span-2 flex items-center gap-2 text-[10px] font-mono text-slate-300" dir="ltr">
+                <span className="tabular-nums shrink-0">{formatPlaybackTime(snap.currentTime, false)}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={snap.duration > 0 ? Math.floor(snap.duration) : 0}
+                  step={1}
+                  disabled={snap.duration <= 0}
+                  value={snap.duration > 0 ? Math.min(Math.floor(snap.currentTime), Math.floor(snap.duration)) : 0}
+                  onChange={(e) => audioPlayer.seek(Number(e.target.value))}
+                  aria-label={ex.audioPlayerTitle}
+                  className="flex-1 h-1.5 accent-amber-300 cursor-pointer disabled:opacity-40"
+                />
+                <span className="tabular-nums shrink-0">{formatPlaybackTime(snap.duration, true)}</span>
               </div>
             )}
           </div>

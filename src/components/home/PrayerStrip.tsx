@@ -128,12 +128,12 @@ export const PrayerStrip: React.FC = () => {
 
   return (
     <div className="w-full flex flex-col gap-2">
-      {/* Mobile Compact Aligned Schedule Table (< md) */}
-      <div className="md:hidden rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/90">
-        <div className="grid grid-cols-[1fr_auto_auto] gap-3 items-center px-3 py-1.5 bg-slate-50 dark:bg-slate-800/50 text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+      {/* Mobile Compact Aligned Schedule Table (< md) — full prayer names with zero truncation */}
+      <div className="md:hidden rounded-2xl bg-white dark:bg-[#0f1715] border border-[#e6e1d6] dark:border-[#1d2b27] overflow-hidden divide-y divide-[#ece7dc] dark:divide-[#1d2b27]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2.5 items-center px-3.5 py-2 bg-slate-50 dark:bg-slate-800/50 text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
           <span>{colLabels.prayer}</span>
-          <span className="w-[68px] text-end">{colLabels.starts}</span>
-          <span className="w-[68px] text-end">{colLabels.ends}</span>
+          <span className="min-w-[64px] text-end">{colLabels.starts}</span>
+          <span className="min-w-[64px] text-end">{colLabels.ends}</span>
         </div>
         {obligatoryPrayers.map((p, idx) => {
           const isActive = currentPrayerStatus.currentPrayer === p.name;
@@ -149,57 +149,63 @@ export const PrayerStrip: React.FC = () => {
               type="button"
               onClick={() => setSelectedRakatPrayer(p.name)}
               aria-current={isActive ? 'true' : undefined}
-              className={`w-full grid grid-cols-[1fr_auto_auto] gap-3 items-center px-3 min-h-[44px] text-start transition-colors cursor-pointer ${
+              className={`w-full grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2.5 items-center px-3.5 py-2 min-h-[52px] text-start transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-s-2 border-emerald-600'
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-s-[3px] border-emerald-600'
                   : isNext
                   ? 'bg-teal-50/40 dark:bg-teal-950/20'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
               }`}
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    isActive
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : completed
-                      ? 'text-slate-400 dark:text-slate-500'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                />
-                <span
-                  className={`text-sm truncate ${
-                    isActive
-                      ? 'font-bold text-emerald-900 dark:text-emerald-200'
-                      : completed
-                      ? 'font-medium text-slate-500 dark:text-slate-400'
-                      : 'font-semibold text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {getPrayerLocalizedName(p.name)}
-                </span>
-                {isActive && (
-                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
-                    • {t.activeNow}
+              <span className="flex flex-col min-w-0 justify-center">
+                <span className="flex items-center gap-2 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : completed
+                        ? 'text-slate-400 dark:text-slate-500'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  />
+                  <span
+                    className={`text-sm leading-snug whitespace-nowrap ${
+                      isActive
+                        ? 'font-bold text-emerald-900 dark:text-emerald-200'
+                        : completed
+                        ? 'font-medium text-slate-500 dark:text-slate-400'
+                        : 'font-semibold text-slate-900 dark:text-slate-100'
+                    }`}
+                  >
+                    {getPrayerLocalizedName(p.name)}
                   </span>
-                )}
-                {!isActive && isNext && (
-                  <Clock
-                    className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0"
-                    aria-label={t.upcoming}
-                  />
-                )}
-                {!isActive && !isNext && completed && (
-                  <CheckCircle2
-                    className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0"
-                    aria-label={t.completed}
-                  />
+                </span>
+                {(isActive || isNext || completed) && (
+                  <span className="flex flex-wrap items-center gap-1 ps-6 mt-0.5 text-[10px] font-semibold leading-tight">
+                    {isActive && (
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        {t.activeNow}
+                      </span>
+                    )}
+                    {!isActive && isNext && (
+                      <span className="inline-flex items-center gap-0.5 text-emerald-700/85 dark:text-emerald-400/85">
+                        <Clock className="w-2.5 h-2.5 shrink-0" />
+                        <span>{t.upcoming}</span>
+                      </span>
+                    )}
+                    {!isActive && !isNext && completed && (
+                      <span className="inline-flex items-center gap-0.5 text-slate-400 dark:text-slate-500">
+                        <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                        <span>{t.completed}</span>
+                      </span>
+                    )}
+                  </span>
                 )}
               </span>
 
               <span
                 dir="ltr"
-                className={`w-[68px] text-end font-mono tabular-nums text-[13px] ${
+                className={`min-w-[64px] text-end font-mono tabular-nums text-[13px] whitespace-nowrap ${
                   isActive
                     ? 'font-bold text-emerald-900 dark:text-emerald-200'
                     : completed
@@ -212,7 +218,7 @@ export const PrayerStrip: React.FC = () => {
 
               <span
                 dir="ltr"
-                className="w-[68px] text-end font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400"
+                className="min-w-[64px] text-end font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"
               >
                 {formattedEnd}
               </span>

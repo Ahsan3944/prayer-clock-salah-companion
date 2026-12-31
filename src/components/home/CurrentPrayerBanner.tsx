@@ -1,12 +1,19 @@
 import React from 'react';
-import { AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle, Clock, Moon, Sparkles, Sun } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCountdownMs, formatTimeDisplay, localizeDigits } from '../../services/prayer-service';
+import {
+  SPECIAL_OCCASION_STRINGS,
+  computeEidPrayerWindow,
+  computeRamadanFastingWindow,
+  detectSpecialOccasion,
+} from '../../services/prayer/special-occasion-service';
 
 export const CurrentPrayerBanner: React.FC = () => {
   const {
     currentPrayerStatus,
     todayPrayerTimes,
+    currentTime,
     prayerSettings,
     language,
     accessibilityPrefs,
@@ -16,7 +23,23 @@ export const CurrentPrayerBanner: React.FC = () => {
 
   if (!currentPrayerStatus || !todayPrayerTimes) {
     return (
-      <div className="w-full h-36 bg-slate-200/70 dark:bg-slate-800/60 rounded-2xl animate-pulse" />
+      <div
+        className="w-full rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-3 sm:px-5 sm:py-4 space-y-2.5"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="flex items-end justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="skel h-3 w-20 rounded" />
+            <div className="skel h-6 w-36 rounded-md" />
+          </div>
+          <div className="space-y-1.5 flex flex-col items-end">
+            <div className="skel h-3 w-16 rounded" />
+            <div className="skel h-6 w-24 rounded-md" />
+          </div>
+        </div>
+        <div className="skel h-1.5 w-full rounded-full" />
+      </div>
     );
   }
 
@@ -56,6 +79,17 @@ export const CurrentPrayerBanner: React.FC = () => {
     ? formatTimeDisplay(currentPrayerEndTime, prayerSettings.timeFormat, language, useLocalDigits)
     : null;
 
+  const sp = SPECIAL_OCCASION_STRINGS[language] || SPECIAL_OCCASION_STRINGS.en;
+  const occasion = detectSpecialOccasion(todayPrayerTimes.hijriDate);
+  const eidWindow =
+    occasion === 'eid_al_fitr' || occasion === 'eid_al_adha'
+      ? computeEidPrayerWindow(todayPrayerTimes, currentTime, occasion)
+      : null;
+  const ramadanWindow =
+    occasion === 'ramadan'
+      ? computeRamadanFastingWindow(todayPrayerTimes, currentTime)
+      : null;
+
   return (
     <div className="w-full flex flex-col gap-2">
       {isMakruhTime && (
@@ -71,7 +105,7 @@ export const CurrentPrayerBanner: React.FC = () => {
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-800 to-teal-900 text-white px-3.5 py-3 sm:px-5 sm:py-4 shadow-md shadow-emerald-950/15">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#064e3b] via-[#065f46] to-[#0d4d48] text-white px-4 py-3.5 sm:px-5 sm:py-4 shadow-md shadow-emerald-950/15 ring-1 ring-white/10">
         <div className="flex flex-col gap-2">
           {/* Top Row: Next Salah & Countdown */}
           <div className="flex items-end justify-between gap-3">
@@ -161,6 +195,123 @@ export const CurrentPrayerBanner: React.FC = () => {
               <span className="text-[11px] text-emerald-100 font-mono tabular-nums shrink-0">
                 {localizeDigits(Math.round(currentPrayerElapsedPercent), language, useLocalDigits)}%
               </span>
+            </div>
+          )}
+
+          {/* Embedded Eid Prayer Window — visible ONLY on Eid al-Fitr (1 Shawwal) or Eid al-Adha (10 Dhul Hijjah) */}
+          {eidWindow && (
+            <div
+              data-occasion={eidWindow.kind}
+              className="mt-1 pt-2.5 border-t border-white/15 flex flex-col gap-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span className="text-xs sm:text-sm font-bold text-amber-100 truncate">
+                    {eidWindow.kind === 'eid_al_fitr' ? sp.eidAlFitrPrayer : sp.eidAlAdhaPrayer}
+                  </span>
+                </div>
+                <span
+                  dir="ltr"
+                  className="text-xs sm:text-sm font-bold font-mono tabular-nums text-white shrink-0"
+                >
+                  {formatTimeDisplay(eidWindow.startTime, prayerSettings.timeFormat, language, useLocalDigits)}
+                  {' – '}
+                  {formatTimeDisplay(eidWindow.endTime, prayerSettings.timeFormat, language, useLocalDigits)}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-emerald-100/90">
+                <span>
+                  {sp.eidWindowLabel} ·{' '}
+                  {eidWindow.status === 'open'
+                    ? sp.eidWindowOpen
+                    : eidWindow.status === 'upcoming'
+                    ? sp.eidWindowUpcoming
+                    : sp.eidWindowEnded}
+                </span>
+                {eidWindow.status !== 'ended' && (
+                  <span dir="ltr" className="font-mono font-semibold text-amber-200 tabular-nums shrink-0">
+                    {formatCountdownMs(eidWindow.remainingMs, language, useLocalDigits)}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-[10px] leading-snug text-emerald-100/75">
+                {sp.eidJamaatNote}
+              </p>
+            </div>
+          )}
+
+          {/* Embedded Ramadan Fasting Strip — visible ONLY during Ramadan (Hijri Month 9) */}
+          {ramadanWindow && (
+            <div
+              data-occasion="ramadan"
+              className="mt-1 pt-2.5 border-t border-white/15 flex flex-col gap-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-amber-100">
+                  <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>
+                    {sp.ramadanDayLabel} {localizeDigits(ramadanWindow.day, language, useLocalDigits)}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-100 shrink-0">
+                  <span>
+                    {ramadanWindow.phase === 'before_sehri'
+                      ? sp.sehriEnds
+                      : ramadanWindow.phase === 'fasting'
+                      ? sp.iftarAt
+                      : sp.nextSehri}
+                    :
+                  </span>
+                  <span dir="ltr" className="font-mono font-bold text-amber-200 tabular-nums">
+                    {formatCountdownMs(ramadanWindow.nextTimeRemainingMs, language, useLocalDigits)}
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
+                <div className="flex items-center justify-between gap-1 rounded-lg bg-white/10 px-2.5 py-1.5">
+                  <span className="text-emerald-100/90 inline-flex items-center gap-1 truncate">
+                    <Moon className="w-3 h-3 text-emerald-200 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{sp.sehriEnds}</span>
+                  </span>
+                  <span dir="ltr" className="font-mono font-bold text-white tabular-nums shrink-0">
+                    {formatTimeDisplay(ramadanWindow.sehriEndTime, prayerSettings.timeFormat, language, useLocalDigits)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-1 rounded-lg bg-white/10 px-2.5 py-1.5">
+                  <span className="text-emerald-100/90 inline-flex items-center gap-1 truncate">
+                    <Sun className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{sp.iftarAt}</span>
+                  </span>
+                  <span dir="ltr" className="font-mono font-bold text-white tabular-nums shrink-0">
+                    {formatTimeDisplay(ramadanWindow.iftarTime, prayerSettings.timeFormat, language, useLocalDigits)}
+                  </span>
+                </div>
+              </div>
+
+              {ramadanWindow.phase === 'fasting' && (
+                <div className="flex items-center gap-2">
+                  <div
+                    role="progressbar"
+                    aria-valuenow={Math.round(ramadanWindow.fastProgressPercent)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={sp.fastingNow}
+                    className="flex-1 bg-white/15 h-1 rounded-full overflow-hidden"
+                  >
+                    <div
+                      className="bg-amber-300 h-full rounded-full transition-all duration-700"
+                      style={{ width: `${ramadanWindow.fastProgressPercent}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] text-amber-100/90 font-mono tabular-nums shrink-0">
+                    {sp.fastingNow} · {localizeDigits(Math.round(ramadanWindow.fastProgressPercent), language, useLocalDigits)}%
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
