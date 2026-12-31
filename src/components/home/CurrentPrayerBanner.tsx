@@ -105,32 +105,32 @@ export const CurrentPrayerBanner: React.FC = () => {
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#064e3b] via-[#065f46] to-[#0d4d48] text-white px-4 py-3.5 sm:px-5 sm:py-4 shadow-md shadow-emerald-950/15 ring-1 ring-white/10">
+      <div className="relative overflow-hidden rounded-2xl border border-[#dfcb9c] dim:border-[#b99560] dark:border-transparent bg-gradient-to-br from-[#faf2de] via-[#f3e5c3] to-[#ead5a7] dim:from-[#e2caa2] dim:via-[#d8bc8f] dim:to-[#cda977] dark:from-[#064e3b] dark:via-[#065f46] dark:to-[#0d4d48] text-[#2c1f0e] dim:text-[#23180b] dark:text-white px-4 py-3.5 sm:px-5 sm:py-4 shadow-sm shadow-amber-950/10 dim:shadow-[#3b2912]/12 dark:shadow-md dark:shadow-emerald-950/15 dark:ring-1 dark:ring-white/10">
         <div className="flex flex-col gap-2">
           {/* Top Row: Next Salah & Countdown */}
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <span className="block text-[10px] sm:text-[11px] uppercase tracking-wider text-emerald-200 font-medium leading-none">
+              <span className="block text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6e5226] dim:text-[#573e1c] dark:text-emerald-200 font-medium leading-none">
                 {t.nextSalah}
               </span>
               <div className="flex flex-wrap items-baseline gap-x-1.5 mt-1">
-                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white leading-tight truncate">
+                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-[#2c1f0e] dim:text-[#23180b] dark:text-white leading-tight truncate">
                   {getPrayerLocalizedName(nextPrayer)}
                 </h2>
-                <span className="text-xs sm:text-sm text-emerald-100/90 font-mono tabular-nums" dir="ltr">
+                <span className="text-xs sm:text-sm text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90 font-mono tabular-nums" dir="ltr">
                   · {formattedNextStartTime}
                 </span>
               </div>
             </div>
 
             <div className="text-end shrink-0">
-              <span className="block text-[10px] sm:text-[11px] uppercase tracking-wider text-emerald-200 font-medium leading-none">
+              <span className="block text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6e5226] dim:text-[#573e1c] dark:text-emerald-200 font-medium leading-none">
                 {t.timeRemaining}
               </span>
               <div
                 aria-live="off"
                 dir="ltr"
-                className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-white mt-1 leading-tight"
+                className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#2c1f0e] dim:text-[#23180b] dark:text-white mt-1 leading-tight"
               >
                 {formatCountdownMs(nextPrayerTimeRemainingMs, language, useLocalDigits)}
               </div>
@@ -138,25 +138,25 @@ export const CurrentPrayerBanner: React.FC = () => {
           </div>
 
           {/* Middle Row: Current Prayer Window Status & Separate Remaining Time */}
-          <div className="pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] sm:text-xs">
+          <div className="pt-2 border-t border-[#cbb07a]/55 dim:border-[#9e7d4b]/45 dark:border-white/15 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] sm:text-xs">
             {currentPrayer ? (
-              <div className="flex items-center gap-1.5 text-emerald-100 min-w-0">
-                <Clock className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-1.5 text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100 min-w-0">
+                <Clock className="w-3.5 h-3.5 text-[#8a6523] dim:text-[#6a481a] dark:text-emerald-300 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {t.currentSalah}:{' '}
-                  <strong className="text-white font-semibold">
+                  <strong className="text-[#2c1f0e] dim:text-[#23180b] dark:text-white font-semibold">
                     {getPrayerLocalizedName(currentPrayer)}
                   </strong>
                   {formattedCurrentEndTime && (
-                    <span dir="ltr" className="text-emerald-100/90 font-mono">
+                    <span dir="ltr" className="text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90 font-mono">
                       {' '}· {formattedCurrentEndTime}
                     </span>
                   )}
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-emerald-100/90 min-w-0">
-                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-1.5 text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90 min-w-0">
+                <Clock className="w-3.5 h-3.5 text-[#8a6523] dim:text-[#6a481a] dark:text-emerald-100/90 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {windowEnded && lastEndedPrayer
                     ? `${getPrayerLocalizedName(lastEndedPrayer)} · ${t.windowEnded}${formattedCurrentEndTime ? ` (${formattedCurrentEndTime})` : ''}`
@@ -169,7 +169,7 @@ export const CurrentPrayerBanner: React.FC = () => {
               <span
                 aria-live="off"
                 dir="ltr"
-                className="text-emerald-100 font-mono tabular-nums shrink-0"
+                className="text-[#3e2c12] dim:text-[#2f200d] dark:text-emerald-100 font-mono tabular-nums shrink-0"
               >
                 {formatCountdownMs(currentPrayerTimeRemainingMs, language, useLocalDigits)}
               </span>
@@ -185,14 +185,14 @@ export const CurrentPrayerBanner: React.FC = () => {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label={t.windowProgress}
-                className="flex-1 bg-white/20 h-1.5 rounded-full overflow-hidden"
+                className="flex-1 bg-[#c9ab6d]/35 dim:bg-[#6e4f23]/25 dark:bg-white/20 h-1.5 rounded-full overflow-hidden"
               >
                 <div
-                  className="bg-emerald-300 h-full rounded-full transition-all duration-700"
+                  className="bg-[#8f681f] dim:bg-[#6b4714] dark:bg-emerald-300 h-full rounded-full transition-all duration-700"
                   style={{ width: `${currentPrayerElapsedPercent}%` }}
                 />
               </div>
-              <span className="text-[11px] text-emerald-100 font-mono tabular-nums shrink-0">
+              <span className="text-[11px] text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100 font-mono tabular-nums shrink-0">
                 {localizeDigits(Math.round(currentPrayerElapsedPercent), language, useLocalDigits)}%
               </span>
             </div>
@@ -202,18 +202,18 @@ export const CurrentPrayerBanner: React.FC = () => {
           {eidWindow && (
             <div
               data-occasion={eidWindow.kind}
-              className="mt-1 pt-2.5 border-t border-white/15 flex flex-col gap-1.5"
+              className="mt-1 pt-2.5 border-t border-[#cbb07a]/55 dim:border-[#9e7d4b]/45 dark:border-white/15 flex flex-col gap-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                  <span className="text-xs sm:text-sm font-bold text-amber-100 truncate">
+                  <Sparkles className="w-3.5 h-3.5 text-[#8a5d14] dim:text-[#634010] dark:text-amber-300 shrink-0" aria-hidden="true" />
+                  <span className="text-xs sm:text-sm font-bold text-[#6b4810] dim:text-[#442c0d] dark:text-amber-100 truncate">
                     {eidWindow.kind === 'eid_al_fitr' ? sp.eidAlFitrPrayer : sp.eidAlAdhaPrayer}
                   </span>
                 </div>
                 <span
                   dir="ltr"
-                  className="text-xs sm:text-sm font-bold font-mono tabular-nums text-white shrink-0"
+                  className="text-xs sm:text-sm font-bold font-mono tabular-nums text-[#2c1f0e] dim:text-[#23180b] dark:text-white shrink-0"
                 >
                   {formatTimeDisplay(eidWindow.startTime, prayerSettings.timeFormat, language, useLocalDigits)}
                   {' – '}
@@ -221,7 +221,7 @@ export const CurrentPrayerBanner: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-emerald-100/90">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90">
                 <span>
                   {sp.eidWindowLabel} ·{' '}
                   {eidWindow.status === 'open'
@@ -231,13 +231,13 @@ export const CurrentPrayerBanner: React.FC = () => {
                     : sp.eidWindowEnded}
                 </span>
                 {eidWindow.status !== 'ended' && (
-                  <span dir="ltr" className="font-mono font-semibold text-amber-200 tabular-nums shrink-0">
+                  <span dir="ltr" className="font-mono font-semibold text-[#5c3d0d] dim:text-[#3b2408] dark:text-amber-200 tabular-nums shrink-0">
                     {formatCountdownMs(eidWindow.remainingMs, language, useLocalDigits)}
                   </span>
                 )}
               </div>
 
-              <p className="text-[10px] leading-snug text-emerald-100/75">
+              <p className="text-[10px] leading-snug text-[#5a4424] dim:text-[#473218] dark:text-emerald-100/75">
                 {sp.eidJamaatNote}
               </p>
             </div>
@@ -247,16 +247,16 @@ export const CurrentPrayerBanner: React.FC = () => {
           {ramadanWindow && (
             <div
               data-occasion="ramadan"
-              className="mt-1 pt-2.5 border-t border-white/15 flex flex-col gap-1.5"
+              className="mt-1 pt-2.5 border-t border-[#cbb07a]/55 dim:border-[#9e7d4b]/45 dark:border-white/15 flex flex-col gap-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] sm:text-xs">
-                <span className="inline-flex items-center gap-1.5 font-bold text-amber-100">
-                  <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#6b4810] dim:text-[#442c0d] dark:text-amber-100">
+                  <Moon className="w-3.5 h-3.5 text-[#8a5d14] dim:text-[#634010] dark:text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
                     {sp.ramadanDayLabel} {localizeDigits(ramadanWindow.day, language, useLocalDigits)}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-emerald-100 shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100 shrink-0">
                   <span>
                     {ramadanWindow.phase === 'before_sehri'
                       ? sp.sehriEnds
@@ -265,28 +265,28 @@ export const CurrentPrayerBanner: React.FC = () => {
                       : sp.nextSehri}
                     :
                   </span>
-                  <span dir="ltr" className="font-mono font-bold text-amber-200 tabular-nums">
+                  <span dir="ltr" className="font-mono font-bold text-[#5c3d0d] dim:text-[#3b2408] dark:text-amber-200 tabular-nums">
                     {formatCountdownMs(ramadanWindow.nextTimeRemainingMs, language, useLocalDigits)}
                   </span>
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
-                <div className="flex items-center justify-between gap-1 rounded-lg bg-white/10 px-2.5 py-1.5">
-                  <span className="text-emerald-100/90 inline-flex items-center gap-1 truncate">
-                    <Moon className="w-3 h-3 text-emerald-200 shrink-0" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-1 rounded-lg border border-[#d9c18e]/60 dim:border-[#b08e59]/55 dark:border-transparent bg-[#fffaf0]/65 dim:bg-[#f6eddc]/55 dark:bg-white/10 px-2.5 py-1.5">
+                  <span className="text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90 inline-flex items-center gap-1 truncate">
+                    <Moon className="w-3 h-3 text-[#7a5a26] dim:text-[#5c3f18] dark:text-emerald-200 shrink-0" aria-hidden="true" />
                     <span className="truncate">{sp.sehriEnds}</span>
                   </span>
-                  <span dir="ltr" className="font-mono font-bold text-white tabular-nums shrink-0">
+                  <span dir="ltr" className="font-mono font-bold text-[#2c1f0e] dim:text-[#23180b] dark:text-white tabular-nums shrink-0">
                     {formatTimeDisplay(ramadanWindow.sehriEndTime, prayerSettings.timeFormat, language, useLocalDigits)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-1 rounded-lg bg-white/10 px-2.5 py-1.5">
-                  <span className="text-emerald-100/90 inline-flex items-center gap-1 truncate">
-                    <Sun className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-1 rounded-lg border border-[#d9c18e]/60 dim:border-[#b08e59]/55 dark:border-transparent bg-[#fffaf0]/65 dim:bg-[#f6eddc]/55 dark:bg-white/10 px-2.5 py-1.5">
+                  <span className="text-[#4f3a1b] dim:text-[#3e2b13] dark:text-emerald-100/90 inline-flex items-center gap-1 truncate">
+                    <Sun className="w-3 h-3 text-[#9a6310] dim:text-[#6b430c] dark:text-amber-300 shrink-0" aria-hidden="true" />
                     <span className="truncate">{sp.iftarAt}</span>
                   </span>
-                  <span dir="ltr" className="font-mono font-bold text-white tabular-nums shrink-0">
+                  <span dir="ltr" className="font-mono font-bold text-[#2c1f0e] dim:text-[#23180b] dark:text-white tabular-nums shrink-0">
                     {formatTimeDisplay(ramadanWindow.iftarTime, prayerSettings.timeFormat, language, useLocalDigits)}
                   </span>
                 </div>
@@ -300,14 +300,14 @@ export const CurrentPrayerBanner: React.FC = () => {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-label={sp.fastingNow}
-                    className="flex-1 bg-white/15 h-1 rounded-full overflow-hidden"
+                    className="flex-1 bg-[#c9ab6d]/35 dim:bg-[#6e4f23]/25 dark:bg-white/15 h-1 rounded-full overflow-hidden"
                   >
                     <div
-                      className="bg-amber-300 h-full rounded-full transition-all duration-700"
+                      className="bg-[#9c6f19] dim:bg-[#6b4714] dark:bg-amber-300 h-full rounded-full transition-all duration-700"
                       style={{ width: `${ramadanWindow.fastProgressPercent}%` }}
                     />
                   </div>
-                  <span className="text-[10px] text-amber-100/90 font-mono tabular-nums shrink-0">
+                  <span className="text-[10px] text-[#5a4424] dim:text-[#442c0d] dark:text-amber-100/90 font-mono tabular-nums shrink-0">
                     {sp.fastingNow} · {localizeDigits(Math.round(ramadanWindow.fastProgressPercent), language, useLocalDigits)}%
                   </span>
                 </div>
