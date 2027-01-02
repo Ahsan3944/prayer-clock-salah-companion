@@ -63,6 +63,19 @@ export const HomeView: React.FC = () => {
       );
       return;
     }
+    if (latestRead.kind === 'bukhari' && latestRead.bookNumber) {
+      navigate(
+        'hadith',
+        latestRead.hadithNumber
+          ? `bukhari:${latestRead.bookNumber}:${latestRead.hadithNumber}`
+          : `bukhari:${latestRead.bookNumber}`
+      );
+      return;
+    }
+    if (latestRead.kind === 'hadeethenc' && latestRead.providerRecordId) {
+      navigate('hadith', `hadeethenc:${latestRead.providerRecordId}`);
+      return;
+    }
     navigate(
       latestRead.route,
       latestRead.bookNumber ? String(latestRead.bookNumber) : undefined

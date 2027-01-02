@@ -1,10 +1,25 @@
 import { LessonClassification, SupportedLanguage } from '../types';
 
 export interface DuaUiStrings {
+  tabAmal: string;
   tabDuas: string;
   tabLearn: string;
   tabTasbih: string;
   tabSaved: string;
+  browseAllDuasInEducation: string;
+  optionalPracticeBadge: string;
+  savedFilterAll: string;
+  savedFilterAmal: string;
+  savedFilterEducation: string;
+  savedFilterTasbih: string;
+  moveUpLabel: string;
+  moveDownLabel: string;
+  dragReorderHint: string;
+  removeSavedLabel: string;
+  sourceAmal: string;
+  sourceEducation: string;
+  sourceTasbih: string;
+  sourceDua: string;
   searchPlaceholder: string;
   categoriesHeading: string;
   gridView: string;
@@ -96,10 +111,25 @@ export interface DuaUiStrings {
 
 export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
   en: {
+    tabAmal: 'Amal',
     tabDuas: 'Duas',
-    tabLearn: 'Learn',
+    tabLearn: 'Education',
     tabTasbih: 'Tasbih',
     tabSaved: 'Saved',
+    browseAllDuasInEducation: 'Browse All 55 Duas in Education',
+    optionalPracticeBadge: 'Optional · Not Obligatory',
+    savedFilterAll: 'All',
+    savedFilterAmal: 'Amal',
+    savedFilterEducation: 'Education',
+    savedFilterTasbih: 'Tasbih',
+    moveUpLabel: 'Move up',
+    moveDownLabel: 'Move down',
+    dragReorderHint: 'Drag handle, press arrow keys, or use Up/Down buttons to reorder.',
+    removeSavedLabel: 'Remove from Saved',
+    sourceAmal: 'Amal',
+    sourceEducation: 'Education',
+    sourceTasbih: 'Tasbih',
+    sourceDua: 'Dua',
     searchPlaceholder: 'Search Duas, Arabic, meaning, or reference...',
     categoriesHeading: 'Categories',
     gridView: 'Grid',
@@ -187,10 +217,25 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     clearFilters: 'Clear Filters',
   },
   bn: {
+    tabAmal: 'আমল',
     tabDuas: 'দুআ',
     tabLearn: 'শিক্ষা',
     tabTasbih: 'তাসবীহ',
     tabSaved: 'সংরক্ষিত',
+    browseAllDuasInEducation: 'শিক্ষা বিভাগে সকল ৫৫টি দুআ দেখুন',
+    optionalPracticeBadge: 'ঐচ্ছিক · বাধ্যতামূলক নয়',
+    savedFilterAll: 'সব',
+    savedFilterAmal: 'আমল',
+    savedFilterEducation: 'শিক্ষা',
+    savedFilterTasbih: 'তাসবীহ',
+    moveUpLabel: 'উপরে নিন',
+    moveDownLabel: 'নিচে নিন',
+    dragReorderHint: 'ক্রম বদলাতে হ্যান্ডেল টেনে ধরুন, অ্যারো কী চাপুন বা উপরে/নিচে বাটন ব্যবহার করুন।',
+    removeSavedLabel: 'সংরক্ষিত থেকে সরান',
+    sourceAmal: 'আমল',
+    sourceEducation: 'শিক্ষা',
+    sourceTasbih: 'তাসবীহ',
+    sourceDua: 'দুআ',
     searchPlaceholder: 'দুআ, আরবি, অর্থ বা রেফারেন্স খুঁজুন...',
     categoriesHeading: 'বিভাগসমূহ',
     gridView: 'গ্রিড',
@@ -278,10 +323,25 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     clearFilters: 'ফিল্টার মুছুন',
   },
   hi: {
+    tabAmal: 'अमल',
     tabDuas: 'दुआएं',
-    tabLearn: 'सीखें',
+    tabLearn: 'शिक्षा',
     tabTasbih: 'तस्बीह',
     tabSaved: 'सहेजे गए',
+    browseAllDuasInEducation: 'शिक्षा विभाग में सभी 55 दुआएं देखें',
+    optionalPracticeBadge: 'ऐच्छिक · अनिवार्य नहीं',
+    savedFilterAll: 'सभी',
+    savedFilterAmal: 'अमल',
+    savedFilterEducation: 'शिक्षा',
+    savedFilterTasbih: 'तस्बीह',
+    moveUpLabel: 'ऊपर ले जाएँ',
+    moveDownLabel: 'नीचे ले जाएँ',
+    dragReorderHint: 'क्रम बदलने के लिए हैंडल खींचें, ऐरो कुंजी दबाएँ या ऊपर/नीचे बटन उपयोग करें।',
+    removeSavedLabel: 'सहेजे गए से हटाएँ',
+    sourceAmal: 'अमल',
+    sourceEducation: 'शिक्षा',
+    sourceTasbih: 'तस्बीह',
+    sourceDua: 'दुआ',
     searchPlaceholder: 'दुआ, अरबी, अर्थ या हवाला खोजें...',
     categoriesHeading: 'श्रेणियां',
     gridView: 'ग्रिड',
@@ -369,10 +429,25 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     clearFilters: 'फ़िल्टर हटाएँ',
   },
   ur: {
+    tabAmal: 'عمل',
     tabDuas: 'دعائیں',
-    tabLearn: 'سیکھیں',
+    tabLearn: 'تعلیم',
     tabTasbih: 'تسبیح',
     tabSaved: 'محفوظ',
+    browseAllDuasInEducation: 'تعلیم سیکشن میں تمام 55 دعائیں دیکھیں',
+    optionalPracticeBadge: 'اختیاری · لازم نہیں',
+    savedFilterAll: 'سب',
+    savedFilterAmal: 'عمل',
+    savedFilterEducation: 'تعلیم',
+    savedFilterTasbih: 'تسبیح',
+    moveUpLabel: 'اوپر کریں',
+    moveDownLabel: 'نیچے کریں',
+    dragReorderHint: 'ترتیب بدلنے کے لیے ہینڈل کھینچیں، ایرو کی دبائیں یا اوپر/نیچے بٹن استعمال کریں۔',
+    removeSavedLabel: 'محفوظ سے ہٹائیں',
+    sourceAmal: 'عمل',
+    sourceEducation: 'تعلیم',
+    sourceTasbih: 'تسبیح',
+    sourceDua: 'دعا',
     searchPlaceholder: 'دعا، عربی، ترجمہ یا حوالہ تلاش کریں...',
     categoriesHeading: 'زمرہ جات',
     gridView: 'گرڈ',
@@ -460,10 +535,25 @@ export const DUA_UI_STRINGS: Record<SupportedLanguage, DuaUiStrings> = {
     clearFilters: 'فلٹر ہٹائیں',
   },
   ar: {
+    tabAmal: 'الأعمال',
     tabDuas: 'الأدعية',
-    tabLearn: 'تعلّم',
+    tabLearn: 'التعليم',
     tabTasbih: 'المسبحة',
     tabSaved: 'المحفوظات',
+    browseAllDuasInEducation: 'تصفح جميع الأدعية الـ55 في التعليم',
+    optionalPracticeBadge: 'مستحب · غير واجب',
+    savedFilterAll: 'الكل',
+    savedFilterAmal: 'الأعمال',
+    savedFilterEducation: 'التعليم',
+    savedFilterTasbih: 'المسبحة',
+    moveUpLabel: 'تحريك لأعلى',
+    moveDownLabel: 'تحريك لأسفل',
+    dragReorderHint: 'اسحب المقبض أو استخدم مفاتيح الأسهم أو أزرار أعلى/أسفل لإعادة الترتيب.',
+    removeSavedLabel: 'إزالة من المحفوظات',
+    sourceAmal: 'عمل',
+    sourceEducation: 'تعليم',
+    sourceTasbih: 'تسبيح',
+    sourceDua: 'دعاء',
     searchPlaceholder: 'ابحث في الأدعية أو العربية أو المعنى أو المرجع...',
     categoriesHeading: 'الأقسام',
     gridView: 'شبكة',

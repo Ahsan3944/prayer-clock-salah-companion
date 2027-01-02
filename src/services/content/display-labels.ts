@@ -1,4 +1,5 @@
 import { getSurahMeta } from '../../data/surahs-meta';
+import { BUKHARI_BOOKS_INDEX } from '../../data/bukhari-books-index';
 import {
   AudioTrack,
   ContentPackMeta,
@@ -501,9 +502,21 @@ export function formatReadingHistoryDisplay(
   }
 
   if (item.kind === 'bukhari' && item.bookNumber) {
-    const cleanedSub = item.subtitle.replace(/^Book\s+(\d+)/i, `${labels.bookLabel} ${fmt(item.bookNumber)}`);
+    const bookMeta = BUKHARI_BOOKS_INDEX.find((b) => b.bookNumber === item.bookNumber);
+    const localizedBookTitle = bookMeta
+      ? (lang === 'bn' && bookMeta.titleBn) ||
+        (lang === 'ur' && bookMeta.titleUr) ||
+        (lang === 'hi' && bookMeta.titleHi) ||
+        (lang === 'ar' && bookMeta.titleAr) ||
+        bookMeta.titleEn
+      : item.title;
+    const baseSub = `${labels.bookLabel} ${fmt(item.bookNumber)}`;
+    const cleanedSub =
+      typeof item.hadithNumber === 'number' && item.hadithNumber >= 1
+        ? `${baseSub} · #${fmt(item.hadithNumber)}`
+        : item.subtitle.replace(/^Book\s+(\d+)/i, baseSub);
     return {
-      title: item.title,
+      title: localizedBookTitle || item.title,
       subtitle: sanitizeRawEditionKeysInText(cleanedSub, lang),
     };
   }

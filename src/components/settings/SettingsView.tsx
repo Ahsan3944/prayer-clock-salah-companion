@@ -41,6 +41,7 @@ import {
   requestNotificationPermission,
   sendTestNotification,
 } from '../../services/prayer/reminder-service';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -924,6 +925,7 @@ export const SettingsView: React.FC = () => {
             <ChevronRight className="w-4 h-4 text-slate-400 rtl:rotate-180" />
           </button>
         ))}
+        <PWAInstallButton variant="menu" />
       </section>
         </div>
       </div>

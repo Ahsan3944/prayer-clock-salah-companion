@@ -28,6 +28,7 @@ import { filterQuarantinedItems } from '../../services/content/quarantine-regist
 import { isTtsSupported } from '../../services/providers/quran-audio-adapter';
 import { UI_LABELS, localizeHadithGrade } from '../../services/content/display-labels';
 import { captureWindowScroll, restoreScrollSnapshot } from '../../services/navigation/scroll-restoration';
+import { parseHadithRouteParam } from '../../services/navigation/hadith-reader-state';
 import { HadithDetailModal } from './HadithDetailModal';
 import { BukhariBookReaderModal } from './BukhariBookReaderModal';
 import { HadeethEncPanel } from './HadeethEncPanel';
@@ -147,6 +148,7 @@ export const HadithView: React.FC = () => {
     bookmarks,
     handleToggleBookmark,
     notify,
+    routeParam,
   } = useApp();
   const savedUi = readHadithUiState();
   const ui = HADITH_COMPACT_LABELS[language] || HADITH_COMPACT_LABELS.en;
@@ -166,6 +168,105 @@ export const HadithView: React.FC = () => {
   // Bukhari Reader state
   const [activeBukhariBook, setActiveBukhariBook] = useState<BukhariBookSummary | null>(null);
   const [jumpHadithTarget, setJumpHadithTarget] = useState<number | undefined>(undefined);
+  const [activeBukhariEdge, setActiveBukhariEdge] = useState<'first' | 'last'>('first');
+
+  // HadeethEnc deep-link target
+  const [deepLinkHadeethEncId, setDeepLinkHadeethEncId] = useState<string | null>(null);
+
+  // Remember scroll position before entering full-screen reader so Back restores it accurately
+  const savedReaderScrollRef = React.useRef<number | null>(null);
+  const pushedHistoryRef = React.useRef<boolean>(false);
+  const lastConsumedRouteParamRef = React.useRef<string | null>(null);
+
+  const pushReaderHistory = () => {
+    if (typeof window === 'undefined' || !window.history?.pushState) return;
+    if (savedReaderScrollRef.current === null) {
+      savedReaderScrollRef.current = window.scrollY;
+    }
+    if (!pushedHistoryRef.current) {
+      window.history.pushState({ hadithReaderOpen: true }, '', window.location.href);
+      pushedHistoryRef.current = true;
+    }
+  };
+
+  const restoreScrollAfterReaderClose = () => {
+    if (savedReaderScrollRef.current !== null && typeof window !== 'undefined') {
+      const y = savedReaderScrollRef.current;
+      savedReaderScrollRef.current = null;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: y, behavior: 'auto' });
+      });
+    }
+  };
+
+  const openBukhariReader = (
+    book: BukhariBookSummary,
+    hadithNumber?: number,
+    edge: 'first' | 'last' = 'first'
+  ) => {
+    pushReaderHistory();
+    setJumpHadithTarget(hadithNumber);
+    setActiveBukhariEdge(edge);
+    setActiveBukhariBook(book);
+  };
+
+  const openCuratedReader = (hadith: HadithRecord) => {
+    pushReaderHistory();
+    setSelectedCuratedHadith(hadith);
+  };
+
+  const closeActiveReaders = (fromPopState = false) => {
+    setActiveBukhariBook(null);
+    setJumpHadithTarget(undefined);
+    setActiveBukhariEdge('first');
+    setSelectedCuratedHadith(null);
+    if (fromPopState) {
+      pushedHistoryRef.current = false;
+    } else if (pushedHistoryRef.current && typeof window !== 'undefined' && window.history?.back) {
+      pushedHistoryRef.current = false;
+      window.history.back();
+    }
+    restoreScrollAfterReaderClose();
+  };
+
+  // Native browser Back button closes active full-screen reader and keeps user in source list/scroll
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (activeBukhariBook || selectedCuratedHadith) {
+        closeActiveReaders(true);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [activeBukhariBook, selectedCuratedHadith]);
+
+  // Parse stable deep-link / resume routeParam (e.g. bukhari:1:3, curated:<id>, hadeethenc:<id>)
+  useEffect(() => {
+    if (!routeParam || routeParam === lastConsumedRouteParamRef.current) return;
+    const parsed = parseHadithRouteParam(routeParam);
+    if (!parsed) return;
+    lastConsumedRouteParamRef.current = routeParam;
+
+    if (parsed.kind === 'bukhari') {
+      const book = BUKHARI_BOOKS_INDEX.find((b) => b.bookNumber === parsed.bookNumber);
+      if (book) {
+        setTabMode('bukhari_all');
+        setJumpHadithTarget(parsed.hadithNumber);
+        setActiveBukhariEdge('first');
+        setActiveBukhariBook(book);
+      }
+    } else if (parsed.kind === 'curated') {
+      const found = VERIFIED_HADITHS.find((h) => h.id === parsed.id);
+      if (found) {
+        setTabMode('curated');
+        setSelectedCuratedHadith(found);
+      }
+    } else if (parsed.kind === 'hadeethenc') {
+      setTabMode('hadeethenc');
+      setDeepLinkHadeethEncId(parsed.id);
+    }
+  }, [routeParam]);
 
   // Offline caching status
   const [cachedBookNumbers, setCachedBookNumbers] = useState<number[]>([]);
@@ -264,8 +365,7 @@ export const HadithView: React.FC = () => {
 
     const book = findBukhariBookByHadithNumber(num);
     if (book) {
-      setJumpHadithTarget(num);
-      setActiveBukhariBook(book);
+      openBukhariReader(book, num, 'first');
       setJumpOpen(false);
     }
   };
@@ -520,7 +620,7 @@ export const HadithView: React.FC = () => {
                     <button
                       key={hadith.id}
                       type="button"
-                      onClick={() => setSelectedCuratedHadith(hadith)}
+                      onClick={() => openCuratedReader(hadith)}
                       className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/70 text-start transition-colors cursor-pointer flex flex-col justify-between gap-2"
                     >
                       <div className="space-y-1.5 w-full">
@@ -603,10 +703,7 @@ export const HadithView: React.FC = () => {
                     <button
                       key={book.bookNumber}
                       type="button"
-                      onClick={() => {
-                        setJumpHadithTarget(undefined);
-                        setActiveBukhariBook(book);
-                      }}
+                      onClick={() => openBukhariReader(book, undefined, 'first')}
                       className="w-full px-3.5 py-2.5 sm:p-3 sm:rounded-xl sm:bg-white sm:dark:bg-slate-900 sm:border sm:border-slate-200 sm:dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 sm:hover:border-emerald-500/70 transition-colors text-start flex items-center justify-between gap-2.5 cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -731,7 +828,7 @@ export const HadithView: React.FC = () => {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSelectedCuratedHadith(hadith)}
+                    onClick={() => openCuratedReader(hadith)}
                     className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer min-h-[32px] px-2 shrink-0"
                   >
                     {t.readFullHadith}
@@ -744,7 +841,12 @@ export const HadithView: React.FC = () => {
       )}
 
       {/* MODE 3: HADEETHENC ENCYCLOPEDIA */}
-      {tabMode === 'hadeethenc' && <HadeethEncPanel />}
+      {tabMode === 'hadeethenc' && (
+        <HadeethEncPanel
+          initialRecordId={deepLinkHadeethEncId}
+          onInitialRecordConsumed={() => setDeepLinkHadeethEncId(null)}
+        />
+      )}
 
       {/* MODE 4: BOOKMARKS */}
       {tabMode === 'bookmarks' && (
@@ -783,7 +885,7 @@ export const HadithView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedCuratedHadith(hadith)}
+                    onClick={() => openCuratedReader(hadith)}
                     className="mt-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 self-end cursor-pointer min-h-[32px] px-2"
                   >
                     {t.readFullHadith}
@@ -810,15 +912,25 @@ export const HadithView: React.FC = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {!isHadeethEnc && (
+                        {isHadeethEnc ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTabMode('hadeethenc');
+                              setDeepLinkHadeethEncId(numeric);
+                            }}
+                            className="min-h-[34px] px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
+                          >
+                            {ex.open}
+                          </button>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => {
                               const n = parseInt(numeric, 10);
                               const book = findBukhariBookByHadithNumber(n);
                               if (book) {
-                                setJumpHadithTarget(n);
-                                setActiveBukhariBook(book);
+                                openBukhariReader(book, n, 'first');
                               }
                             }}
                             className="min-h-[34px] px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
@@ -842,19 +954,24 @@ export const HadithView: React.FC = () => {
         </div>
       )}
 
-      {/* Modals */}
+      {/* Full-Screen Book-Style Readers */}
       <HadithDetailModal
         hadith={selectedCuratedHadith}
-        onClose={() => setSelectedCuratedHadith(null)}
+        allHadiths={VERIFIED_HADITHS}
+        onSelectHadith={setSelectedCuratedHadith}
+        onClose={() => closeActiveReaders(false)}
       />
 
       <BukhariBookReaderModal
         book={activeBukhariBook}
         initialHadithNumber={jumpHadithTarget}
-        onClose={() => {
-          setActiveBukhariBook(null);
+        initialEdge={activeBukhariEdge}
+        onNavigateBook={(targetBook, edge) => {
           setJumpHadithTarget(undefined);
+          setActiveBukhariEdge(edge);
+          setActiveBukhariBook(targetBook);
         }}
+        onClose={() => closeActiveReaders(false)}
       />
     </div>
   );

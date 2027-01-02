@@ -4,8 +4,6 @@ import {
   Bookmark,
   ChevronRight,
   GraduationCap,
-  LayoutGrid,
-  List,
   Repeat,
   Search,
   SlidersHorizontal,
@@ -13,28 +11,32 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { DUA_CATEGORIES, getDuaCategoryMeta } from '../../data/dua-categories';
-import { DUA_LIBRARY, getCategoryCountMap, getDuaById } from '../../data/dua-library';
+import { getDuaCategoryMeta } from '../../data/dua-categories';
+import { DUA_LIBRARY, getDuaById } from '../../data/dua-library';
 import { DuaCategoryId, DuaEntry, DuaRoutineId } from '../../types';
 import {
   pushRecentDuaId,
-  readDuaViewMode,
   readRecentDuaIds,
-  saveDuaViewMode,
   searchDuas,
 } from '../../services/content/dua-search';
 import { localizeDigits } from '../../services/prayer-service';
 import { localizeHadithGrade } from '../../services/content/display-labels';
 import { captureWindowScroll, restoreScrollSnapshot } from '../../services/navigation/scroll-restoration';
 import { DUA_UI_STRINGS } from '../../localization/dua-strings';
-import { DuaCategoryGrid } from './DuaCategoryGrid';
 import { DuaDetailView } from './DuaDetailView';
 import { LearnTab } from './LearnTab';
 import { TasbihTab } from './TasbihTab';
 import { SavedTab } from './SavedTab';
 import { TasbihCounterModal } from './TasbihCounterModal';
+import { AmalPanel } from './AmalPanel';
+import { AmalThemeId } from '../../data/amal-categories';
+import {
+  SAVED_ORDER_EVENT,
+  mergeSavedEntriesWithLegacyBookmarks,
+  readSavedOrder,
+} from '../../services/storage/saved-order';
 
-type DuaInternalTab = 'duas' | 'learn' | 'tasbih' | 'saved';
+type DuaInternalTab = 'learn' | 'amal' | 'tasbih' | 'saved';
 
 const TAB_STORAGE_KEY = 'salah_dua_active_tab';
 
@@ -48,11 +50,17 @@ export const DuaAmalView: React.FC = () => {
     if (routeParam === 'saved') return 'saved';
     if (routeParam === 'learn') return 'learn';
     if (routeParam === 'tasbih') return 'tasbih';
-    if (typeof window === 'undefined' || !window.sessionStorage) return 'duas';
+    if (routeParam === 'amal' || routeParam === 'morning' || routeParam === 'evening') return 'amal';
+    if (routeParam && getDuaById(routeParam)) return 'amal';
+    if (typeof window === 'undefined' || !window.sessionStorage) return 'learn';
     const saved = window.sessionStorage.getItem(TAB_STORAGE_KEY);
-    return saved === 'learn' || saved === 'tasbih' || saved === 'saved' ? saved : 'duas';
+    if (saved === 'duas') return 'learn';
+    return saved === 'learn' || saved === 'tasbih' || saved === 'saved' || saved === 'amal'
+      ? saved
+      : 'learn';
   });
 
+  const [selectedAmalThemeId, setSelectedAmalThemeId] = useState<AmalThemeId | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<DuaCategoryId | null>(null);
   const [selectedRoutine, setSelectedRoutine] = useState<DuaRoutineId | null>(() => {
     if (routeParam === 'morning' || routeParam === 'evening') return routeParam;
@@ -66,11 +74,21 @@ export const DuaAmalView: React.FC = () => {
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => readDuaViewMode());
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentDuaIds());
   const [quickSessionItems, setQuickSessionItems] = useState<DuaEntry[] | null>(null);
+  const [deepLinkEduId, setDeepLinkEduId] = useState<string | null>(null);
+  const [deepLinkPracticeId, setDeepLinkPracticeId] = useState<string | null>(null);
+  const [deepLinkTasbihId, setDeepLinkTasbihId] = useState<string | null>(null);
+  const [savedOrderVersion, setSavedOrderVersion] = useState(0);
 
   const savedListScrollRef = useRef(0);
+  const pushedDetailHistoryRef = useRef(false);
+
+  useEffect(() => {
+    const onSavedUpdate = () => setSavedOrderVersion((v) => v + 1);
+    window.addEventListener(SAVED_ORDER_EVENT, onSavedUpdate);
+    return () => window.removeEventListener(SAVED_ORDER_EVENT, onSavedUpdate);
+  }, []);
 
   useEffect(() => {
     if (routeParam === 'saved' || routeParam === 'learn' || routeParam === 'tasbih') {
@@ -78,15 +96,22 @@ export const DuaAmalView: React.FC = () => {
       setActiveTab(routeParam);
       return;
     }
+    if (routeParam === 'amal') {
+      setActiveDuaId(null);
+      setSelectedRoutine(null);
+      setSelectedCategoryId(null);
+      setActiveTab('amal');
+      return;
+    }
     if (routeParam === 'morning' || routeParam === 'evening') {
       setActiveDuaId(null);
-      setActiveTab('duas');
+      setActiveTab('amal');
       setSelectedRoutine(routeParam);
       return;
     }
     if (routeParam && getDuaById(routeParam)) {
       setActiveDuaId(routeParam);
-      setActiveTab('duas');
+      setActiveTab('amal');
     }
   }, [routeParam]);
 
@@ -104,8 +129,6 @@ export const DuaAmalView: React.FC = () => {
     };
   }, []);
 
-  const categoryCounts = useMemo(() => getCategoryCountMap(), []);
-
   const displayedDuas = useMemo(
     () =>
       searchDuas(DUA_LIBRARY, {
@@ -117,41 +140,81 @@ export const DuaAmalView: React.FC = () => {
     [searchQuery, selectedCategoryId, selectedRoutine, selectedGrade]
   );
 
+  // MUST run unconditionally before any early return (fixes React Error #310 crash)
+  const unifiedSavedEntries = useMemo(() => {
+    void savedOrderVersion;
+    return mergeSavedEntriesWithLegacyBookmarks(readSavedOrder(), bookmarks);
+  }, [savedOrderVersion, bookmarks]);
+  const savedCount = unifiedSavedEntries.length;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = (event: PopStateEvent) => {
+      const nextDetailId = (event.state as { duaDetailId?: string } | null)?.duaDetailId;
+      if (!nextDetailId && activeDuaId) {
+        pushedDetailHistoryRef.current = false;
+        setActiveDuaId(null);
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: savedListScrollRef.current, behavior: 'auto' });
+        });
+      } else if (nextDetailId && getDuaById(nextDetailId)) {
+        setActiveDuaId(nextDetailId);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [activeDuaId]);
+
   const gradeOptions: Array<DuaEntry['grade']> = ['Quran', 'Muttafaq Alayh', 'Sahih', 'Hasan'];
   const isFilteredListView = Boolean(
     selectedCategoryId || selectedRoutine || selectedGrade || searchQuery.trim()
   );
   const activeDua = activeDuaId ? getDuaById(activeDuaId) : undefined;
-  const isLargeText = accessibilityPrefs.textScale === 'xlarge';
 
   const handleOpenDua = (id: string) => {
-    savedListScrollRef.current = window.scrollY;
+    if (!activeDuaId && typeof window !== 'undefined') {
+      savedListScrollRef.current = window.scrollY;
+      if (window.history?.pushState) {
+        try {
+          window.history.pushState({ ...(window.history.state || {}), duaDetailId: id }, '');
+          pushedDetailHistoryRef.current = true;
+        } catch {
+          pushedDetailHistoryRef.current = false;
+        }
+      }
+    }
     setRecentIds(pushRecentDuaId(id));
     setActiveDuaId(id);
   };
 
   const handleCloseDua = () => {
+    const didPush = pushedDetailHistoryRef.current;
+    pushedDetailHistoryRef.current = false;
     setActiveDuaId(null);
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: savedListScrollRef.current, behavior: 'auto' });
-    });
-  };
-
-  const handleToggleViewMode = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    saveDuaViewMode(mode);
+    if (didPush && typeof window !== 'undefined' && window.history?.back) {
+      const stateDetailId = (window.history.state as { duaDetailId?: string } | null)?.duaDetailId;
+      if (stateDetailId) {
+        window.history.back();
+        return;
+      }
+    }
+    if (typeof window !== 'undefined') {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedListScrollRef.current, behavior: 'auto' });
+      });
+    }
   };
 
   const handleStartPostSalah = () => {
-    const postSalah = [
+    const items = [
       'dua_tasbih_fatima_subhanallah',
       'dua_tasbih_fatima_alhamdulillah',
       'dua_tasbih_fatima_allahuakbar',
     ]
-      .map((id) => DUA_LIBRARY.find((d) => d.id === id))
+      .map((id) => getDuaById(id))
       .filter((d): d is DuaEntry => Boolean(d));
-    if (postSalah.length > 0) {
-      setQuickSessionItems(postSalah);
+    if (items.length > 0) {
+      setQuickSessionItems(items);
     }
   };
 
@@ -180,11 +243,9 @@ export const DuaAmalView: React.FC = () => {
     );
   }
 
-  const savedCount = DUA_LIBRARY.filter((d) => bookmarks.includes(d.id)).length;
-
   const tabs: Array<{ id: DuaInternalTab; label: string; icon: React.FC<{ className?: string }> }> = [
-    { id: 'duas', label: ds.tabDuas, icon: Sparkles },
     { id: 'learn', label: ds.tabLearn, icon: GraduationCap },
+    { id: 'amal', label: ds.tabAmal, icon: Sparkles },
     { id: 'tasbih', label: ds.tabTasbih, icon: Repeat },
     {
       id: 'saved',
@@ -227,7 +288,7 @@ export const DuaAmalView: React.FC = () => {
                   aria-selected={isActive}
                   onClick={() => {
                     setActiveTab(tab.id);
-                    if (tab.id !== 'duas') setSearchOpen(false);
+                    if (tab.id !== 'amal') setSearchOpen(false);
                   }}
                   className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 tap-press cursor-pointer whitespace-nowrap truncate ${
                     isActive
@@ -242,7 +303,7 @@ export const DuaAmalView: React.FC = () => {
             })}
           </div>
 
-          {activeTab === 'duas' && (
+          {activeTab === 'amal' && (
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
@@ -259,8 +320,8 @@ export const DuaAmalView: React.FC = () => {
           )}
         </div>
 
-        {/* Inline Expandable Search Bar (Duas Tab) */}
-        {activeTab === 'duas' && (searchOpen || searchQuery) && (
+        {/* Inline Expandable Search Bar (Amal / Canonical Duas Search) */}
+        {activeTab === 'amal' && (searchOpen || searchQuery) && (
           <div className="relative animate-soft-fade">
             <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -285,10 +346,9 @@ export const DuaAmalView: React.FC = () => {
         )}
       </div>
 
-      {/* ===== TAB 1: DUAS ===== */}
-      {activeTab === 'duas' && (
+      {/* ===== TAB 1: AMAL (Primary View) ===== */}
+      {activeTab === 'amal' && (
         <div className="space-y-3">
-          {/* Filtered Dua List View OR 5-Group Drill-In / Desktop Rail */}
           {isFilteredListView ? (
             <div className="space-y-2.5">
               {/* Single-row list header: Back + Title/Count + Collapsible Filter button */}
@@ -424,64 +484,53 @@ export const DuaAmalView: React.FC = () => {
               )}
             </div>
           ) : (
-            <DuaCategoryGrid
-              categories={DUA_CATEGORIES}
-              counts={categoryCounts}
-              viewMode={viewMode}
-              language={language}
-              useLocalDigits={accessibilityPrefs.localizedNumerals}
-              isLargeText={isLargeText}
-              onSelect={(id) => setSelectedCategoryId(id)}
-              onSelectRoutine={(rtId) => setSelectedRoutine(rtId)}
+            <AmalPanel
+              isPrimaryTab
+              selectedThemeId={selectedAmalThemeId}
+              onSelectTheme={setSelectedAmalThemeId}
+              onOpenDua={(id) => handleOpenDua(id)}
+              onOpenEducation={() => setActiveTab('learn')}
               onStartPostSalah={handleStartPostSalah}
-              viewToggleSlot={
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleViewMode('grid')}
-                    className={`min-h-[34px] min-w-[34px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
-                      viewMode === 'grid'
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500'
-                    }`}
-                    aria-label={ds.gridView}
-                    title={ds.gridView}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleViewMode('list')}
-                    className={`min-h-[34px] min-w-[34px] rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
-                      viewMode === 'list'
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500'
-                    }`}
-                    aria-label={ds.listView}
-                    title={ds.listView}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              }
+              initialPracticeId={deepLinkPracticeId}
+              onInitialPracticeConsumed={() => setDeepLinkPracticeId(null)}
             />
           )}
         </div>
       )}
 
-      {/* ===== TAB 2: LEARN ===== */}
-      {activeTab === 'learn' && <LearnTab />}
+      {/* ===== TAB 1: EDUCATION (Default) ===== */}
+      {activeTab === 'learn' && (
+        <LearnTab
+          onOpenDua={(duaId) => handleOpenDua(duaId)}
+          initialItemId={deepLinkEduId}
+          onInitialItemConsumed={() => setDeepLinkEduId(null)}
+        />
+      )}
 
       {/* ===== TAB 3: TASBIH ===== */}
-      {activeTab === 'tasbih' && <TasbihTab />}
+      {activeTab === 'tasbih' && (
+        <TasbihTab
+          initialPresetId={deepLinkTasbihId}
+          onInitialPresetConsumed={() => setDeepLinkTasbihId(null)}
+        />
+      )}
 
-      {/* ===== TAB 4: SAVED ===== */}
+      {/* ===== TAB 4: SAVED (Unified & Reorderable) ===== */}
       {activeTab === 'saved' && (
         <SavedTab
           recentIds={recentIds}
-          onOpenDua={(id) => {
-            setActiveTab('duas');
-            handleOpenDua(id);
+          onOpenDua={(id) => handleOpenDua(id)}
+          onOpenAmalPractice={(practiceId) => {
+            setActiveTab('amal');
+            setDeepLinkPracticeId(practiceId);
+          }}
+          onOpenEducationItem={(eduId) => {
+            setActiveTab('learn');
+            setDeepLinkEduId(eduId);
+          }}
+          onOpenTasbihPreset={(presetId) => {
+            setActiveTab('tasbih');
+            setDeepLinkTasbihId(presetId);
           }}
         />
       )}

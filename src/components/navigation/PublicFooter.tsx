@@ -14,14 +14,31 @@ import { AppRoute, SupportedLanguage } from '../../types';
  * Compact, crawlable footer providing real `<a href>` links to key public pages
  * and language versions without cluttering the Home screen.
  */
+export function resolveFooterLanguageSlug(
+  route: AppRoute,
+  routeParam: string | undefined,
+  pathname?: string
+): string {
+  if (route === 'home') return '';
+  const mappedSlug = appRouteToPublicSlug(route, routeParam);
+  if (mappedSlug !== null) return mappedSlug;
+  if (pathname) {
+    const parsedCurrent = parsePublicPath(pathname);
+    if (parsedCurrent && !parsedCurrent.isRootAlias && parsedCurrent.route === route) {
+      return parsedCurrent.slug;
+    }
+  }
+  return route === 'dua' ? 'duas' : '';
+}
+
 export const PublicFooter: React.FC = () => {
   const { language, setLanguage, route, routeParam, navigate, t, ex } = useApp();
 
-  const parsedCurrent =
-    typeof window !== 'undefined' ? parsePublicPath(window.location.pathname) : null;
-  const currentSlug =
-    appRouteToPublicSlug(route, routeParam) ??
-    (parsedCurrent && !parsedCurrent.isRootAlias ? parsedCurrent.slug : '');
+  const currentSlug = resolveFooterLanguageSlug(
+    route,
+    routeParam,
+    typeof window !== 'undefined' ? window.location.pathname : undefined
+  );
 
   const links: Array<{ route: AppRoute; slug: string; label: string }> = [
     { route: 'about', slug: 'about', label: t.aboutTitle },

@@ -481,7 +481,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('salah_language', newLang);
       const parsedPath = parsePublicPath(window.location.pathname);
       if (parsedPath && !parsedPath.isRootAlias && !window.location.hash && window.history?.replaceState) {
-        const slug = appRouteToPublicSlug(route, routeParam) ?? parsedPath.slug;
+        const mappedSlug = appRouteToPublicSlug(route, routeParam);
+        const slug =
+          mappedSlug !== null
+            ? mappedSlug
+            : parsedPath.route === route
+              ? parsedPath.slug
+              : '';
         const nextUrl = buildPublicPath(newLang, slug);
         if (window.location.pathname !== nextUrl) {
           window.history.replaceState(null, '', nextUrl);

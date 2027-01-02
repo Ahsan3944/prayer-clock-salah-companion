@@ -1,30 +1,33 @@
-import React, { useEffect, useState } from 'react';
-import { History, Play, Repeat, Target, Vibrate } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bookmark, History, Play, Repeat, Target, Vibrate } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DUA_LIBRARY } from '../../data/dua-library';
-import { DuaAmalRecord, DuaEntry, TasbihSession } from '../../types';
+import { DuaAmalRecord, DuaEntry, SupportedLanguage, TasbihSession } from '../../types';
 import { getAllTasbihSessions } from '../../services/storage';
 import { localizeDigits } from '../../services/prayer-service';
 import { DUA_UI_STRINGS } from '../../localization/dua-strings';
 import { TasbihCounterModal } from './TasbihCounterModal';
+import {
+  SAVED_ORDER_EVENT,
+  hasSavedEntry,
+  readSavedOrder,
+  toggleUnifiedSaved,
+} from '../../services/storage/saved-order';
 
-export const TasbihTab: React.FC = () => {
-  const { language, prayerSettings, updatePrayerSettings, accessibilityPrefs } = useApp();
+export interface TasbihPresetDef {
+  id: string; // canonical saved ID: e.g. 'tasbih:method_596a'
+  shortId: string;
+  title: string;
+  subtitle: string;
+  items: DuaEntry[];
+}
+
+export function buildTasbihPresets(
+  language: SupportedLanguage,
+  fmtNum: (n: number | string) => string
+): TasbihPresetDef[] {
   const ds = DUA_UI_STRINGS[language] || DUA_UI_STRINGS.en;
-  const fmtNum = (n: number | string) =>
-    localizeDigits(n, language, accessibilityPrefs.localizedNumerals);
 
-  const [sessionItems, setSessionItems] = useState<DuaAmalRecord[] | null>(null);
-  const [customTarget, setCustomTarget] = useState('33');
-  const [recentSessions, setRecentSessions] = useState<TasbihSession[]>([]);
-
-  useEffect(() => {
-    getAllTasbihSessions()
-      .then((all) => setRecentSessions(all.slice(0, 6)))
-      .catch(() => {});
-  }, [sessionItems]);
-
-  // Method 1: 33+33+34 (Muslim 596a)
   const postSalah596a: DuaEntry[] = [
     'dua_tasbih_fatima_subhanallah',
     'dua_tasbih_fatima_alhamdulillah',
@@ -33,18 +36,117 @@ export const TasbihTab: React.FC = () => {
     .map((id) => DUA_LIBRARY.find((d) => d.id === id))
     .filter((d): d is DuaEntry => Boolean(d));
 
-  // Method 2: 33+33+33 + Concluding Declaration (Muslim 597a)
   const postSalah597a: DuaEntry[] = (() => {
     const sub = DUA_LIBRARY.find((d) => d.id === 'dua_tasbih_fatima_subhanallah');
     const hamd = DUA_LIBRARY.find((d) => d.id === 'dua_tasbih_fatima_alhamdulillah');
     const akb = DUA_LIBRARY.find((d) => d.id === 'dua_tasbih_fatima_allahuakbar');
     const end = DUA_LIBRARY.find((d) => d.id === 'dua_post_salah_concluding_597a');
     if (!sub || !hamd || !akb || !end) return [];
-    return [sub, hamd, { ...akb, prescribedCount: 33, reference: 'Sahih Muslim 597a', sourceReference: 'Sahih Muslim 597a' }, end];
+    return [
+      sub,
+      hamd,
+      {
+        ...akb,
+        prescribedCount: 33,
+        reference: 'Sahih Muslim 597a',
+        sourceReference: 'Sahih Muslim 597a',
+      },
+      end,
+    ];
   })();
 
   const morning100 = DUA_LIBRARY.find((d) => d.id === 'dua_morning_subhanallah_bihamdihi_100');
   const dailyIstighfar = DUA_LIBRARY.find((d) => d.id === 'dua_repentance_short');
+
+  return [
+    {
+      id: 'tasbih:method_596a',
+      shortId: 'method_596a',
+      title: ds.methodVariantA,
+      subtitle: `${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(34)} · Sahih Muslim 596a`,
+      items: postSalah596a,
+    },
+    {
+      id: 'tasbih:method_597a',
+      shortId: 'method_597a',
+      title: ds.methodVariantB,
+      subtitle: `${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(1)} · Sahih Muslim 597a`,
+      items: postSalah597a,
+    },
+    ...(morning100
+      ? [
+          {
+            id: 'tasbih:morning_100',
+            shortId: 'morning_100',
+            title: morning100.title[language] || morning100.title.en,
+            subtitle: `${fmtNum(100)}× · ${morning100.reference}`,
+            items: [morning100],
+          },
+        ]
+      : []),
+    ...(dailyIstighfar
+      ? [
+          {
+            id: 'tasbih:istighfar_70',
+            shortId: 'istighfar_70',
+            title: dailyIstighfar.title[language] || dailyIstighfar.title.en,
+            subtitle: `${fmtNum(70)}× · ${dailyIstighfar.reference}`,
+            items: [dailyIstighfar],
+          },
+        ]
+      : []),
+  ];
+}
+
+interface TasbihTabProps {
+  initialPresetId?: string | null;
+  onInitialPresetConsumed?: () => void;
+}
+
+export const TasbihTab: React.FC<TasbihTabProps> = ({
+  initialPresetId,
+  onInitialPresetConsumed,
+}) => {
+  const { language, prayerSettings, updatePrayerSettings, accessibilityPrefs } = useApp();
+  const ds = DUA_UI_STRINGS[language] || DUA_UI_STRINGS.en;
+  const fmtNum = (n: number | string) =>
+    localizeDigits(n, language, accessibilityPrefs.localizedNumerals);
+
+  const [sessionItems, setSessionItems] = useState<DuaAmalRecord[] | null>(null);
+  const [customTarget, setCustomTarget] = useState('33');
+  const [recentSessions, setRecentSessions] = useState<TasbihSession[]>([]);
+  const [savedOrderVersion, setSavedOrderVersion] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = () => setSavedOrderVersion((v) => v + 1);
+    window.addEventListener(SAVED_ORDER_EVENT, onUpdate);
+    return () => window.removeEventListener(SAVED_ORDER_EVENT, onUpdate);
+  }, []);
+
+  useEffect(() => {
+    getAllTasbihSessions()
+      .then((all) => setRecentSessions(all.slice(0, 6)))
+      .catch(() => {});
+  }, [sessionItems]);
+
+  const presets = useMemo(
+    () => buildTasbihPresets(language, fmtNum),
+    [language, accessibilityPrefs.localizedNumerals]
+  );
+
+  useEffect(() => {
+    if (!initialPresetId) return;
+    const match = presets.find((p) => p.id === initialPresetId || p.shortId === initialPresetId);
+    if (match) {
+      setSessionItems(match.items);
+    }
+    onInitialPresetConsumed?.();
+  }, [initialPresetId, presets, onInitialPresetConsumed]);
+
+  const savedOrder = useMemo(() => {
+    void savedOrderVersion;
+    return readSavedOrder();
+  }, [savedOrderVersion]);
 
   const handleOpenCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,41 +184,6 @@ export const TasbihTab: React.FC = () => {
     setSessionItems([customItem]);
   };
 
-  const presets: Array<{ id: string; title: string; subtitle: string; items: DuaEntry[] }> = [
-    {
-      id: 'method_596a',
-      title: ds.methodVariantA,
-      subtitle: `${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(34)} · Sahih Muslim 596a`,
-      items: postSalah596a,
-    },
-    {
-      id: 'method_597a',
-      title: ds.methodVariantB,
-      subtitle: `${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(33)} + ${fmtNum(1)} · Sahih Muslim 597a`,
-      items: postSalah597a,
-    },
-    ...(morning100
-      ? [
-          {
-            id: 'morning_100',
-            title: morning100.title[language] || morning100.title.en,
-            subtitle: `${fmtNum(100)}× · ${morning100.reference}`,
-            items: [morning100],
-          },
-        ]
-      : []),
-    ...(dailyIstighfar
-      ? [
-          {
-            id: 'istighfar_70',
-            title: dailyIstighfar.title[language] || dailyIstighfar.title.en,
-            subtitle: `${fmtNum(70)}× · ${dailyIstighfar.reference}`,
-            items: [dailyIstighfar],
-          },
-        ]
-      : []),
-  ];
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 px-0.5">
@@ -144,26 +211,51 @@ export const TasbihTab: React.FC = () => {
           {ds.selectPresetLabel}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {presets.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setSessionItems(p.items)}
-              className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 flex items-center justify-between gap-3 text-start transition-colors cursor-pointer"
-            >
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">
-                  {p.title}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
-                  {p.subtitle}
+          {presets.map((p) => {
+            const isSaved = hasSavedEntry(savedOrder, p.id);
+            return (
+              <div
+                key={p.id}
+                className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 flex items-center justify-between gap-2 transition-colors"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSessionItems(p.items)}
+                  className="min-w-0 flex-1 text-start cursor-pointer"
+                >
+                  <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">
+                    {p.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
+                    {p.subtitle}
+                  </div>
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleUnifiedSaved(p.id, 'tasbih')}
+                    aria-pressed={isSaved}
+                    aria-label={isSaved ? ds.removeSavedLabel : p.title}
+                    className={`min-h-[36px] min-w-[36px] rounded-xl border inline-flex items-center justify-center cursor-pointer transition-colors ${
+                      isSaved
+                        ? 'bg-emerald-800 text-white border-emerald-700'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300'
+                    }`}
+                  >
+                    <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSessionItems(p.items)}
+                    aria-label={p.title}
+                    className="w-9 h-9 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                  </button>
                 </div>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0">
-                <Play className="w-3.5 h-3.5 fill-current" />
-              </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </section>
 

@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Toast } from './components/common/Toast';
 import { MiniAudioPlayer } from './components/audio/MiniAudioPlayer';
 import { DeferredReveal, RouteSkeleton } from './components/common/Skeletons';
+import { PWAInstallPrompt } from './components/common/PWAInstallPrompt';
 
 const loadQuranView = () =>
   import('./components/quran/QuranView').then((m) => ({ default: m.QuranView }));
@@ -156,6 +157,7 @@ const MainLayout: React.FC = () => {
 
       <BottomNav />
       <MiniAudioPlayer />
+      <PWAInstallPrompt />
       <Toast toast={toast} onDismiss={dismissToast} />
 
       {qiblaOpen && (

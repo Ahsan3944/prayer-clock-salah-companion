@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { VERIFIED_DUAS } from '../../data/verified-content';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 interface MenuItem {
   id: string;
@@ -130,6 +131,7 @@ export const MoreView: React.FC = () => {
                 </button>
               );
             })}
+            {group.title === ex.groupPreferences && <PWAInstallButton variant="menu" />}
           </div>
         </section>
       ))}

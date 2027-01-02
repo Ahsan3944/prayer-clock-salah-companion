@@ -23,6 +23,15 @@ import { localizeDigits } from '../../services/prayer-service';
 import { audioPlayer, AudioPlayerSnapshot } from '../../services/audio/audio-player';
 import { copyTextSafely } from '../../services/content/clipboard';
 import { localizeHadithGrade } from '../../services/content/display-labels';
+import { getVerifiedAudioForDua } from '../../data/islamhouse-audio';
+import { VerifiedAudioPlayer } from '../common/VerifiedAudioPlayer';
+import {
+  hasSavedEntry,
+  readSavedOrder,
+  removeSavedEntry,
+  toggleUnifiedSaved,
+  writeSavedOrder,
+} from '../../services/storage/saved-order';
 
 interface DuaDetailViewProps {
   dua: DuaEntry;
@@ -78,6 +87,17 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
   const howText = dua.howToRecite ? dua.howToRecite[language] || dua.howToRecite.en : null;
   const virtueText = dua.sunnahVirtue ? dua.sunnahVirtue[language] || dua.sunnahVirtue.en : null;
   const isBookmarked = bookmarks.includes(dua.id);
+  const duaVerifiedAudio = getVerifiedAudioForDua(dua.id);
+
+  const handleToggleDuaBookmark = () => {
+    const wasSaved = bookmarks.includes(dua.id);
+    handleToggleBookmark(dua.id, 'dua');
+    if (wasSaved) {
+      writeSavedOrder(removeSavedEntry(readSavedOrder(), dua.id));
+    } else if (!hasSavedEntry(readSavedOrder(), dua.id)) {
+      toggleUnifiedSaved(dua.id, 'dua');
+    }
+  };
 
   const trackId = `dua_tts_${dua.id}_${language}`;
   const isThisPlaying = audioSnap?.track?.id === trackId && (audioSnap.isPlaying || audioSnap.isLoading);
@@ -159,7 +179,7 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleToggleBookmark(dua.id, 'dua')}
+            onClick={handleToggleDuaBookmark}
             className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors ${
               isBookmarked
                 ? 'bg-emerald-800 text-white border-emerald-700'
@@ -233,8 +253,8 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
               onClick={() => setShowTranslit((v) => !v)}
               className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showTranslit
-                  ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-300'
-                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-500'
+                  ? 'bg-emerald-800 border-emerald-700 text-white'
+                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
               {ds.showTransliteration}
@@ -244,8 +264,8 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
               onClick={() => setShowMeaning((v) => !v)}
               className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showMeaning
-                  ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-300'
-                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-500'
+                  ? 'bg-emerald-800 border-emerald-700 text-white'
+                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
               {ds.showMeaning}
@@ -255,8 +275,8 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
               onClick={() => setShowExplanation((v) => !v)}
               className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showExplanation
-                  ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-300'
-                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-500'
+                  ? 'bg-emerald-800 border-emerald-700 text-white'
+                  : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
               {ds.showExplanation}
@@ -304,6 +324,13 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
           </div>
         )}
 
+        {/* Real Human / Chapter Audio (when verified source exists) */}
+        {duaVerifiedAudio.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <VerifiedAudioPlayer sources={duaVerifiedAudio} compact />
+          </div>
+        )}
+
         {/* Audio Bar (honestly labeled Device Voice TTS for translation only) */}
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <button
@@ -328,10 +355,6 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
             <span>{ds.countInTasbih}</span>
           </button>
         </div>
-
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          {ds.arabicAudioNote}
-        </p>
 
         {/* Source & Verification Details */}
         {!focusMode && (
@@ -387,6 +410,9 @@ export const DuaDetailView: React.FC<DuaDetailViewProps> = ({
                 <span>{ex.reportIssue}</span>
               </button>
             </div>
+            <p className="text-[11px] text-[#57635f] dark:text-[#9aa8a3] pt-1 leading-relaxed">
+              {ds.arabicAudioNote}
+            </p>
           </div>
         )}
       </article>

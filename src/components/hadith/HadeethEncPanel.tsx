@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, BookOpen, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -10,6 +10,7 @@ import { resolveHadeethEncUrl } from '../../services/content/hadith-references';
 import { resolveHadeethEncCorrectionPresentation } from '../../services/content/provider-corrections';
 import { isTtsSupported } from '../../services/providers/quran-audio-adapter';
 import { UI_LABELS } from '../../services/content/display-labels';
+import { HADITH_READER_STRINGS } from '../../services/navigation/hadith-reader-state';
 import { audioPlayer } from '../../services/audio/audio-player';
 import { HadeethEncCategory, HadeethEncDetail, HadeethEncListItem, WordMeaningEntry } from '../../types';
 import { ErrorState } from '../common/ErrorState';
@@ -19,14 +20,25 @@ import {
   HadeethEncListSkeleton,
 } from '../common/Skeletons';
 import { ApiClientError } from '../../services/api/api-client';
-import { ContentActionMenu } from '../common/ContentActionMenu';
 import { WordMeaningSheet } from '../translation/WordMeaningSheet';
 import { APP_CONFIG } from '../../config/app-config';
+import { HadithBookReader } from './HadithBookReader';
 
-export const HadeethEncPanel: React.FC = () => {
+interface HadeethEncPanelProps {
+  initialRecordId?: string | null;
+  onInitialRecordConsumed?: () => void;
+}
+
+export const HadeethEncPanel: React.FC<HadeethEncPanelProps> = ({
+  initialRecordId,
+  onInitialRecordConsumed,
+}) => {
   const {
     language,
     ex,
+    accessibilityPrefs,
+    resolvedTheme,
+    updateAccessibilityPrefs,
     bookmarks,
     handleToggleBookmark,
     recordReadingHistory,
@@ -41,8 +53,11 @@ export const HadeethEncPanel: React.FC = () => {
   const [lastPage, setLastPage] = useState(1);
   const [detail, setDetail] = useState<HadeethEncDetail | null>(null);
   const [detailAr, setDetailAr] = useState<HadeethEncDetail | null>(null);
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [errorKind, setErrorKind] = useState<'OFFLINE' | 'TIMEOUT' | 'RATE_LIMITED' | 'SERVER_ERROR' | 'QUARANTINED' | null>(null);
+  const [detailErrorKind, setDetailErrorKind] = useState<'OFFLINE' | 'SERVER_ERROR' | 'QUARANTINED' | null>(null);
   const [activeWord, setActiveWord] = useState<WordMeaningEntry | null>(null);
 
   useEffect(() => {
@@ -67,6 +82,9 @@ export const HadeethEncPanel: React.FC = () => {
   const loadCategoryList = (cat: HadeethEncCategory, targetPage = 1) => {
     setSelectedCategory(cat);
     setDetail(null);
+    setDetailAr(null);
+    setActiveRecordId(null);
+    setDetailErrorKind(null);
     setPage(targetPage);
     setLoading(true);
     setErrorKind(null);
@@ -83,77 +101,274 @@ export const HadeethEncPanel: React.FC = () => {
       });
   };
 
-  const openItem = (id: string) => {
-    setLoading(true);
-    setErrorKind(null);
+  const openItem = useCallback(
+    (id: string) => {
+      setActiveRecordId(id);
+      setDetailLoading(true);
+      setDetailErrorKind(null);
 
-    Promise.all([
-      fetchHadeethEncOne(id, language),
-      language === 'ar' ? Promise.resolve(null) : fetchHadeethEncOne(id, 'ar').catch(() => null),
-    ])
-      .then(([main, ar]) => {
-        setDetail(main);
-        setDetailAr(ar);
-        setLoading(false);
-        const labels = UI_LABELS[language] || UI_LABELS.en;
-        recordReadingHistory({
-          id: `hadeethenc:${main.id}`,
-          kind: 'hadeethenc',
-          title: main.title.slice(0, 60),
-          subtitle: `${ex.hadeethEncAttribution} · ${labels.recordNumberLabel} ${main.id}`,
-          route: 'hadith',
-          providerRecordId: main.id,
-          updatedAt: Date.now(),
+      Promise.all([
+        fetchHadeethEncOne(id, language),
+        language === 'ar' ? Promise.resolve(null) : fetchHadeethEncOne(id, 'ar').catch(() => null),
+      ])
+        .then(([main, ar]) => {
+          setDetail(main);
+          setDetailAr(ar);
+          setDetailLoading(false);
+          const labels = UI_LABELS[language] || UI_LABELS.en;
+          recordReadingHistory({
+            id: `hadeethenc:${main.id}`,
+            kind: 'hadeethenc',
+            title: main.title.slice(0, 60),
+            subtitle: `${ex.hadeethEncAttribution} · ${labels.recordNumberLabel} ${main.id}`,
+            route: 'hadith',
+            providerRecordId: main.id,
+            updatedAt: Date.now(),
+          });
+        })
+        .catch((err) => {
+          setDetail(null);
+          setDetailAr(null);
+          setDetailLoading(false);
+          if (err instanceof Error && err.message === 'QUARANTINED') {
+            setDetailErrorKind('QUARANTINED');
+          } else {
+            setDetailErrorKind(err instanceof ApiClientError && err.code === 'OFFLINE' ? 'OFFLINE' : 'SERVER_ERROR');
+          }
         });
-      })
-      .catch((err) => {
-        setLoading(false);
-        if (err instanceof Error && err.message === 'QUARANTINED') {
-          setErrorKind('QUARANTINED');
-        } else {
-          setErrorKind(err instanceof ApiClientError && err.code === 'OFFLINE' ? 'OFFLINE' : 'SERVER_ERROR');
-        }
-      });
+    },
+    [language, ex.hadeethEncAttribution, recordReadingHistory]
+  );
+
+  // Open deep-linked / resumed HadeethEnc record automatically
+  useEffect(() => {
+    if (!initialRecordId) return;
+    openItem(initialRecordId);
+    onInitialRecordConsumed?.();
+  }, [initialRecordId, openItem, onInitialRecordConsumed]);
+
+  const closeDetail = () => {
+    setActiveRecordId(null);
+    setDetail(null);
+    setDetailAr(null);
+    setDetailLoading(false);
+    setDetailErrorKind(null);
+    setActiveWord(null);
   };
 
-  if (detail) {
-    const bookmarkId = `hadeethenc_${detail.id}`;
-    const isBookmarked = bookmarks.includes(bookmarkId);
-    const providerUrl = resolveHadeethEncUrl(detail.id, language);
-    const correction = resolveHadeethEncCorrectionPresentation(detail, detailAr);
-    const arabicText = detail.arabicHadeeth || detailAr?.hadeeth || (language === 'ar' ? detail.hadeeth : '');
-    const wordMeanings = detail.wordsMeanings.length > 0 ? detail.wordsMeanings : detailAr?.wordsMeanings || [];
-    const referenceText = [correction.displayAttribution, correction.displayGrade, `HadeethEnc ID ${detail.id}`].filter(Boolean).join(' · ');
+  const rs = HADITH_READER_STRINGS[language] || HADITH_READER_STRINGS.en;
 
-    return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => setDetail(null)}
-          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-          <span>{selectedCategory?.title || ex.categories}</span>
-        </button>
+  const currentIdx = activeRecordId ? items.findIndex((it) => it.id === activeRecordId) : -1;
+  const hasSequence = currentIdx >= 0 && items.length > 0;
+  const canPrev = hasSequence && currentIdx > 0;
+  const canNext = hasSequence && currentIdx < items.length - 1;
 
-        <article className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="space-y-1 min-w-0">
-              <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                {ex.hadeethEncAttribution} · {ex.providerRecordIdLabel} #{detail.id}
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
-                {detail.title}
-              </h2>
-            </div>
+  const handlePrev = () => {
+    if (!canPrev) return;
+    const prev = items[currentIdx - 1];
+    if (prev) openItem(prev.id);
+  };
 
-            <ContentActionMenu
+  const handleNext = () => {
+    if (!canNext) return;
+    const next = items[currentIdx + 1];
+    if (next) openItem(next.id);
+  };
+
+  const readerOverlay = activeRecordId
+    ? (() => {
+        if (detailLoading && !detail) {
+          return (
+            <HadithBookReader
+              open
               language={language}
-              title={detail.title}
+              useLocalDigits={accessibilityPrefs.localizedNumerals}
+              resolvedTheme={resolvedTheme}
+              onThemeChange={(mode) => updateAccessibilityPrefs({ theme: mode })}
+              onClose={closeDetail}
+              collectionLabel={ex.hadeethEncAttribution}
+              bookTitle={selectedCategory?.title || ex.tabHadeethEnc}
+              canonicalNumber={activeRecordId}
+              isBookmarked={bookmarks.includes(`hadeethenc_${activeRecordId}`)}
+              onToggleBookmark={() => handleToggleBookmark(`hadeethenc_${activeRecordId}`, 'hadeethenc')}
+              onNotify={notify}
+              loading
+              loadingSkeleton={<HadeethEncListSkeleton />}
+              pageIndex={hasSequence ? currentIdx : undefined}
+              totalCount={hasSequence ? items.length : undefined}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={handlePrev}
+              onNext={handleNext}
+              pageKey={`he-loading-${activeRecordId}`}
+            />
+          );
+        }
+
+        if (detailErrorKind || !detail) {
+          const errorDescription =
+            detailErrorKind === 'OFFLINE'
+              ? ex.errOfflineMsg
+              : detailErrorKind === 'QUARANTINED'
+                ? rs.loadErrorDesc
+                : rs.loadErrorDesc;
+          return (
+            <HadithBookReader
+              open
+              language={language}
+              useLocalDigits={accessibilityPrefs.localizedNumerals}
+              resolvedTheme={resolvedTheme}
+              onThemeChange={(mode) => updateAccessibilityPrefs({ theme: mode })}
+              onClose={closeDetail}
+              collectionLabel={ex.hadeethEncAttribution}
+              bookTitle={selectedCategory?.title || ex.tabHadeethEnc}
+              canonicalNumber={activeRecordId}
+              isBookmarked={bookmarks.includes(`hadeethenc_${activeRecordId}`)}
+              onToggleBookmark={() => handleToggleBookmark(`hadeethenc_${activeRecordId}`, 'hadeethenc')}
+              onNotify={notify}
+              errorTitle={rs.loadErrorTitle}
+              errorDescription={errorDescription}
+              onRetry={() => openItem(activeRecordId)}
+              pageIndex={hasSequence ? currentIdx : undefined}
+              totalCount={hasSequence ? items.length : undefined}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={handlePrev}
+              onNext={handleNext}
+              pageKey={`he-err-${activeRecordId}`}
+            />
+          );
+        }
+
+        const bookmarkId = `hadeethenc_${detail.id}`;
+        const isBookmarked = bookmarks.includes(bookmarkId);
+        const providerUrl = resolveHadeethEncUrl(detail.id, language);
+        const correction = resolveHadeethEncCorrectionPresentation(detail, detailAr);
+        const arabicText = detail.arabicHadeeth || detailAr?.hadeeth || (language === 'ar' ? detail.hadeeth : '');
+        const wordMeanings = detail.wordsMeanings.length > 0 ? detail.wordsMeanings : detailAr?.wordsMeanings || [];
+        const referenceText = [correction.displayAttribution, correction.displayGrade, `HadeethEnc ID ${detail.id}`]
+          .filter(Boolean)
+          .join(' · ');
+
+        const extraContent = (
+          <div className="space-y-4">
+            {/* Provider-Confirmed Grading Correction Disclosure (IDs 65065 / 10877) */}
+            {correction.hasActiveCorrection && (
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200 space-y-2">
+                <div className="font-bold">{correction.disclosureTitle}</div>
+                <p className="leading-relaxed">{correction.disclosureNote}</p>
+                {correction.narrationParts && (
+                  <ul className="space-y-1 pt-1 border-t border-amber-200 dark:border-amber-800/60">
+                    {correction.narrationParts.map((part) => (
+                      <li key={part.narratorLabel} className="flex flex-wrap gap-x-2">
+                        <strong>{part.narratorLabel} ({part.narratorLabelAr}):</strong>
+                        <span>{part.grade} ({part.gradeAr}) — {part.sources}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {correction.originalProviderGrade && (
+                  <div className="text-[11px] text-amber-800 dark:text-amber-300 pt-1">
+                    Original upstream grade ({language}): <code>{correction.originalProviderGrade}</code>
+                    {correction.officialReferenceUrl && (
+                      <>
+                        {' · '}
+                        <a
+                          href={correction.officialReferenceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline font-semibold"
+                        >
+                          Authoritative Arabic record
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Interactive Word Meanings */}
+            {wordMeanings.length > 0 ? (
+              <div className="space-y-2 pt-2 border-t border-current/10">
+                <h3 className="text-xs font-bold uppercase tracking-wider opacity-70">
+                  {ex.wordMeanings}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {wordMeanings.map((wm, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveWord(wm)}
+                      className="px-3 py-1.5 min-h-[36px] rounded-lg border border-current/20 hover:bg-current/5 text-xs font-semibold cursor-pointer"
+                    >
+                      {wm.word}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] opacity-65">{ex.wordMeaningUnavailable}</p>
+            )}
+
+            {detail.explanation && (
+              <div className="space-y-1.5 pt-2 border-t border-current/10">
+                <h3 className="text-xs font-bold uppercase tracking-wider opacity-70">
+                  {ex.explanation}
+                </h3>
+                <p className="text-sm leading-relaxed whitespace-pre-line select-text opacity-90">
+                  {detail.explanation}
+                </p>
+              </div>
+            )}
+
+            {detail.hints.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-current/10">
+                <h3 className="text-xs font-bold uppercase tracking-wider opacity-70">
+                  {ex.benefits}
+                </h3>
+                <ul className="list-disc list-inside space-y-1 text-sm select-text opacity-90">
+                  {detail.hints.map((hint, idx) => (
+                    <li key={idx}>{hint}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {detailAr?.reference && (
+              <div className="text-[11px] opacity-75 whitespace-pre-line pt-2 border-t border-current/10 select-text">
+                <strong>{ex.originalSourceRef}:</strong> {detailAr.reference}
+              </div>
+            )}
+          </div>
+        );
+
+        return (
+          <>
+            <HadithBookReader
+              open
+              language={language}
+              useLocalDigits={accessibilityPrefs.localizedNumerals}
+              resolvedTheme={resolvedTheme}
+              onThemeChange={(mode) => updateAccessibilityPrefs({ theme: mode })}
+              onClose={closeDetail}
+              collectionLabel={ex.hadeethEncAttribution}
+              bookTitle={selectedCategory?.title || ex.tabHadeethEnc}
+              canonicalNumber={detail.id}
+              heading={detail.title}
               arabicText={arabicText}
-              translationText={language !== 'ar' ? detail.hadeeth : undefined}
+              primaryTranslation={language !== 'ar' ? detail.hadeeth : undefined}
+              primaryTranslationLabel={rs.translationLabel}
+              primaryTranslationSource="HadeethEnc.com"
+              primaryTranslationDir={language === 'ur' ? 'rtl' : 'ltr'}
+              translationUnavailableText={rs.loadErrorDesc}
+              grade={correction.displayGrade || undefined}
+              narratorOrGrader={correction.displayAttribution || undefined}
               referenceText={referenceText}
-              sourceUrl={providerUrl}
+              sourceLinks={[
+                { label: 'HadeethEnc.com', url: providerUrl || APP_CONFIG.officialLinks.hadeethEnc },
+              ]}
+              extraContent={extraContent}
               isBookmarked={isBookmarked}
               onToggleBookmark={() => handleToggleBookmark(bookmarkId, 'hadeethenc')}
               onListen={
@@ -186,158 +401,42 @@ export const HadeethEncPanel: React.FC = () => {
                 })
               }
               onNotify={notify}
+              loading={detailLoading}
+              pageIndex={hasSequence ? currentIdx : undefined}
+              totalCount={hasSequence ? items.length : undefined}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={handlePrev}
+              onNext={handleNext}
+              pageKey={`he-${detail.id}`}
             />
-          </div>
 
-          {arabicText && (
-            <div className="p-4 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40">
-              <p dir="rtl" className="font-amiri text-xl leading-[2.1] text-right text-slate-900 dark:text-slate-100 select-text">
-                {arabicText}
-              </p>
-            </div>
-          )}
-
-          {language !== 'ar' && (
-            <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed select-text">
-              {detail.hadeeth}
-            </p>
-          )}
-
-          {/* Provider-Confirmed Grading Correction Disclosure (IDs 65065 / 10877) */}
-          {correction.hasActiveCorrection && (
-            <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200 space-y-2">
-              <div className="font-bold">{correction.disclosureTitle}</div>
-              <p className="leading-relaxed">{correction.disclosureNote}</p>
-              {correction.narrationParts && (
-                <ul className="space-y-1 pt-1 border-t border-amber-200 dark:border-amber-800/60">
-                  {correction.narrationParts.map((part) => (
-                    <li key={part.narratorLabel} className="flex flex-wrap gap-x-2">
-                      <strong>{part.narratorLabel} ({part.narratorLabelAr}):</strong>
-                      <span>{part.grade} ({part.gradeAr}) — {part.sources}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {correction.originalProviderGrade && (
-                <div className="text-[11px] text-amber-800 dark:text-amber-300 pt-1">
-                  Original upstream grade ({language}): <code>{correction.originalProviderGrade}</code>
-                  {correction.officialReferenceUrl && (
-                    <>
-                      {' · '}
-                      <a
-                        href={correction.officialReferenceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline font-semibold"
-                      >
-                        Authoritative Arabic record
-                      </a>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Metadata line */}
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
-            {correction.displayAttribution && (
-              <span><strong>{ex.originalSourceRef}:</strong> {correction.displayAttribution}</span>
-            )}
-            {correction.displayGrade && (
-              <span>· <strong>Grade:</strong> {correction.displayGrade}</span>
-            )}
-          </div>
-
-          {/* Interactive Word Meanings */}
-          {wordMeanings.length > 0 ? (
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {ex.wordMeanings}
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {wordMeanings.map((wm, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveWord(wm)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    {wm.word}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{ex.wordMeaningUnavailable}</p>
-          )}
-
-          {detail.explanation && (
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {ex.explanation}
-              </h3>
-              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line select-text">
-                {detail.explanation}
-              </p>
-            </div>
-          )}
-
-          {detail.hints.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {ex.benefits}
-              </h3>
-              <ul className="list-disc list-inside space-y-1 text-sm text-slate-700 dark:text-slate-300">
-                {detail.hints.map((hint, idx) => (
-                  <li key={idx}>{hint}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {detailAr?.reference && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line pt-2 border-t border-slate-100 dark:border-slate-800">
-              <strong className="text-slate-700 dark:text-slate-300">{ex.originalSourceRef}:</strong>{' '}
-              {detailAr.reference}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <a
-              href={providerUrl || APP_CONFIG.officialLinks.hadeethEnc}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-            >
-              <span>HadeethEnc.com</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </article>
-
-        <WordMeaningSheet
-          entry={activeWord}
-          sourceRef={`HadeethEnc #${detail.id}`}
-          onClose={() => setActiveWord(null)}
-        />
-      </div>
-    );
-  }
+            <WordMeaningSheet
+              entry={activeWord}
+              sourceRef={`HadeethEnc #${detail.id}`}
+              onClose={() => setActiveWord(null)}
+            />
+          </>
+        );
+      })()
+    : null;
 
   if (errorKind) {
     return (
-      <ErrorState
-        kind={errorKind}
-        language={language}
-        onRetry={() => {
-          if (selectedCategory) loadCategoryList(selectedCategory, page);
-          else {
-            setErrorKind(null);
-            fetchHadeethEncCategories(language).then(setCategories).catch(() => setErrorKind('SERVER_ERROR'));
-          }
-        }}
-      />
+      <>
+        <ErrorState
+          kind={errorKind}
+          language={language}
+          onRetry={() => {
+            if (selectedCategory) loadCategoryList(selectedCategory, page);
+            else {
+              setErrorKind(null);
+              fetchHadeethEncCategories(language).then(setCategories).catch(() => setErrorKind('SERVER_ERROR'));
+            }
+          }}
+        />
+        {readerOverlay}
+      </>
     );
   }
 
@@ -404,6 +503,8 @@ export const HadeethEncPanel: React.FC = () => {
             )}
           </div>
         )}
+
+        {readerOverlay}
       </div>
     );
   }
@@ -447,6 +548,8 @@ export const HadeethEncPanel: React.FC = () => {
           ))}
         </div>
       )}
+
+      {readerOverlay}
     </div>
   );
 };
