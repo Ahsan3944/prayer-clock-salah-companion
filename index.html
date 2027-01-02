@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="PrayerClock" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,8 +66,24 @@
         }
       }(window.location));
     </script>
-    <script type="module" crossorigin src="./assets/index-DqIhqzjZ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CnL2iNwy.css">
+    <script type="text/javascript">
+      // Capture native PWA install event as early as possible before React mounts
+      (function() {
+        window.__DEFERRED_PWA_PROMPT__ = null;
+        window.__PWA_APP_INSTALLED__ = false;
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.__DEFERRED_PWA_PROMPT__ = e;
+        });
+        window.addEventListener('appinstalled', function() {
+          window.__PWA_APP_INSTALLED__ = true;
+          window.__DEFERRED_PWA_PROMPT__ = null;
+        });
+      }());
+    </script>
+    <script type="module" crossorigin src="./assets/index-B_Tf2lAv.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/createLucideIcon-DLj_0WiI.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CAtt8oWD.css">
   </head>
   <body class="bg-[#f7f5f0] dark:bg-[#08100f] text-[#131b19] dark:text-[#eef2f0] antialiased selection:bg-emerald-500/20 selection:text-emerald-800 dark:selection:text-emerald-300">
     <div id="root"></div>
